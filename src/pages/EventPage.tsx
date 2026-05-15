@@ -1,0 +1,170 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { C } from '../theme';
+import { api, ApiError } from '../lib/api';
+import { getClaimerToken } from '../lib/identity';
+import { useToast } from '../components/Toast';
+import { Header } from '../components/Header';
+import { EventDetail } from '../components/EventDetail';
+import type { EventRecord } from '../types';
+
+export function EventPage({ admin }: { admin: boolean }) {
+  const { id, token } = useParams();
+  const nav = useNavigate();
+  const toast = useToast();
+  const [ev, setEv] = useState<EventRecord | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+  const userToken = useRef(getClaimerToken()).current;
+  const base = admin ? `/admin/${token}` : '';
+
+  const refresh = useCallback(async () => {
+    if (!id) return;
+    try {
+      const e = await api.getEvent(id);
+      setEv(e);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) setNotFound(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  // Keep the shared list live without a manual reload.
+  useEffect(() => {
+    const iv = window.setInterval(() => {
+      if (document.visibilityState === 'visible') refresh();
+    }, 7000);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.clearInterval(iv);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [refresh]);
+
+  const claim = async (sectionId: string, position: number, name: string) => {
+    if (!id) return;
+    try {
+      const updated = await api.claim(id, {
+        sectionId,
+        position,
+        claimerToken: userToken,
+        name,
+      });
+      setEv(updated);
+    } catch (err) {
+      const msg =
+        err instanceof ApiError ? err.message : '報名失敗，請再試';
+      toast(msg, 'error');
+      refresh();
+      throw err;
+    }
+  };
+
+  const unclaim = async (sectionId: string, position: number) => {
+    if (!id) return;
+    try {
+      setEv(
+        await api.unclaim(id, { sectionId, position, claimerToken: userToken }),
+      );
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '取消失敗', 'error');
+    }
+  };
+
+  const addNote = async (text: string) => {
+    if (!id) return;
+    try {
+      setEv(await api.addNote(id, { claimerToken: userToken, text }));
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '新增失敗', 'error');
+    }
+  };
+
+  const removeNote = async (noteId: string) => {
+    if (!id) return;
+    try {
+      setEv(
+        await api.removeNote(id, noteId, { claimerToken: userToken }),
+      );
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '刪除失敗', 'error');
+    }
+  };
+
+  const adminClear = async (sectionId: string, position: number) => {
+    if (!id || !token) return;
+    try {
+      setEv(
+        await api.adminClearSlot(id, { sectionId, position }, token),
+      );
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '清除失敗', 'error');
+    }
+  };
+
+  const adminClearNote = async (noteId: string) => {
+    if (!id || !token) return;
+    try {
+      setEv(await api.adminRemoveNote(id, noteId, token));
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '清除失敗', 'error');
+    }
+  };
+
+  const del = async () => {
+    if (!id || !token) return;
+    try {
+      await api.deleteEvent(id, token);
+      nav(base || '/');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '刪除失敗', 'error');
+    }
+  };
+
+  return (
+    <div className="min-h-screen" style={{ background: C.bg }}>
+      <Header adminToken={admin ? token : undefined} />
+      <main className="max-w-2xl mx-auto px-4 py-5">
+        {loading ? (
+          <div className="text-center py-12" style={{ color: C.muted }}>
+            載入中⋯⋯
+          </div>
+        ) : notFound || !ev ? (
+          <div className="text-center py-12" style={{ color: C.muted }}>
+            <p>搵唔到此活動</p>
+            <button
+              onClick={() => nav(base || '/')}
+              className="mt-3 underline"
+              style={{ color: C.navy }}
+            >
+              返回活動表
+            </button>
+          </div>
+        ) : (
+          <EventDetail
+            ev={ev}
+            userToken={userToken}
+            isAdmin={admin}
+            onBack={() => nav(base || '/')}
+            onClaim={claim}
+            onUnclaim={unclaim}
+            onAdminClear={adminClear}
+            onAddNote={addNote}
+            onRemoveNote={removeNote}
+            onAdminClearNote={adminClearNote}
+            onEdit={() => nav(`${base}/e/${id}/edit`)}
+            onDelete={del}
+          />
+        )}
+      </main>
+    </div>
+  );
+}

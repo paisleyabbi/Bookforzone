@@ -1,0 +1,14 @@
+name = "bookfort-events"
+compatibility_date = "2024-11-01"
+pages_build_output_dir = "dist"
+
+# Run `wrangler d1 create bookfort-events` and paste the returned
+# database_id below before deploying. For local dev the id is ignored.
+[[d1_databases]]
+binding = "DB"
+database_name = "bookfort-events"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+[vars]
+# Override in the Cloudflare dashboard / `wrangler pages secret put` for prod.
+ORGANIZER_TOKEN = "demo-organizer-token"

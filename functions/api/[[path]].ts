@@ -1,0 +1,520 @@
+// Cloudflare Pages Functions — single API router (handover §7).
+// All state lives in D1 so every visitor sees the same shared list.
+
+interface D1Result<T = unknown> {
+  results: T[];
+  meta: { changes: number };
+}
+interface D1PreparedStatement {
+  bind(...values: unknown[]): D1PreparedStatement;
+  all<T = unknown>(): Promise<D1Result<T>>;
+  first<T = unknown>(): Promise<T | null>;
+  run(): Promise<D1Result>;
+}
+interface D1Database {
+  prepare(query: string): D1PreparedStatement;
+  batch(statements: D1PreparedStatement[]): Promise<D1Result[]>;
+}
+interface Env {
+  DB: D1Database;
+  ORGANIZER_TOKEN: string;
+}
+interface EventContext {
+  request: Request;
+  env: Env;
+  params: { path: string | string[] };
+}
+
+type Json = Record<string, unknown>;
+
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+const err = (status: number, message: string) => json({ error: message }, status);
+
+const uid = () => crypto.randomUUID().replace(/-/g, '');
+
+// ---------- demo sample data (relative dates) ----------
+function nextWeekday(targetDay: number, hour: number, minute: number) {
+  const now = new Date();
+  const diff = (targetDay - now.getDay() + 7) % 7 || 7;
+  const d = new Date(now);
+  d.setDate(now.getDate() + diff);
+  d.setHours(hour, minute, 0, 0);
+  return d.toISOString();
+}
+function withTime(iso: string, h: number, m: number) {
+  const d = new Date(iso);
+  d.setHours(h, m, 0, 0);
+  return d.toISOString();
+}
+function sampleEvents() {
+  const now = new Date().toISOString();
+  const fri = nextWeekday(5, 19, 30);
+  const mon = nextWeekday(1, 19, 30);
+  const wed = nextWeekday(3, 19, 30);
+  return [
+    {
+      id: uid(),
+      type: 'bookclub',
+      title: '盲盒讀書會',
+      startAt: fri,
+      endAt: withTime(fri, 21, 30),
+      location: '南洋中心1樓34室',
+      description:
+        '📚 會員優先報名表\n\n💲 參加費：\n分享位：Buy me a coffee（完咗歡迎隨心捐贈支持，助持續營運）\n聆聽位：會員免費 | 非會員 $100\n\n6-9 聆聽位將不用分享，只聽同隨心 part 3 討論',
+      createdAt: now,
+      sections: [
+        {
+          id: uid(),
+          name: '分享位',
+          slots: Array.from({ length: 5 }, (_, i) => ({
+            position: i + 1,
+            claimedBy: i === 0 ? '主持' : null,
+            claimerToken: i === 0 ? '__host__' : null,
+            claimedAt: i === 0 ? now : null,
+          })),
+        },
+        {
+          id: uid(),
+          name: '聆聽位',
+          slots: Array.from({ length: 4 }, (_, i) => ({
+            position: i + 1,
+            claimedBy: null,
+            claimerToken: null,
+            claimedAt: null,
+          })),
+        },
+      ],
+      notes: [],
+    },
+    {
+      id: uid(),
+      type: 'broadgame',
+      title: '盲盒桌遊',
+      startAt: mon,
+      endAt: withTime(mon, 22, 30),
+      location: '尖沙咀南洋中心',
+      description:
+        '💲 費用：$45 or 90 積分 會員｜$90 非會員（包1x紙包嘢飲🧃）\n⚠️ 成團條件：4人或以上成團\n\nKC 將帶大家進入玩「盲盒桌遊」\n(類型：社交/解謎/陣營/合作/策略/派對)',
+      createdAt: now,
+      sections: [
+        {
+          id: uid(),
+          name: '報名表',
+          slots: Array.from({ length: 8 }, (_, i) => ({
+            position: i + 1,
+            claimedBy: i === 0 ? 'KC' : null,
+            claimerToken: i === 0 ? '__host__' : null,
+            claimedAt: i === 0 ? now : null,
+          })),
+        },
+      ],
+      notes: [],
+    },
+    {
+      id: uid(),
+      type: 'mystery_short',
+      title: '短推理劇本殺',
+      startAt: wed,
+      endAt: withTime(wed, 22, 30),
+      location: '尖沙咀南洋中心',
+      description:
+        '💲 費用：$65 or 130 積分 會員｜$130 非會員（包1x紙包嘢飲🧃）\n⚠️ 條件：4-7人成團，同需先繳付報名費，方確認出席',
+      createdAt: now,
+      sections: [
+        {
+          id: uid(),
+          name: '報名表',
+          slots: Array.from({ length: 7 }, (_, i) => ({
+            position: i + 1,
+            claimedBy: i === 0 ? 'KC' : null,
+            claimerToken: i === 0 ? '__host__' : null,
+            claimedAt: i === 0 ? now : null,
+          })),
+        },
+      ],
+      notes: [],
+    },
+  ];
+}
+
+// ---------- row shaping ----------
+type EventRow = {
+  id: string;
+  type: string;
+  title: string;
+  start_at: string;
+  end_at: string | null;
+  location: string | null;
+  description: string | null;
+  created_at: string;
+};
+
+async function loadEvents(db: D1Database, eventId?: string) {
+  const where = eventId ? 'WHERE id = ?' : '';
+  const evStmt = db.prepare(
+    `SELECT id, type, title, start_at, end_at, location, description, created_at
+     FROM events ${where} ORDER BY start_at ASC`,
+  );
+  const evRes = await (eventId ? evStmt.bind(eventId) : evStmt).all<EventRow>();
+  const events = evRes.results;
+  if (events.length === 0) return [];
+  const ids = events.map((e) => e.id);
+  const ph = ids.map(() => '?').join(',');
+
+  const secRes = await db
+    .prepare(
+      `SELECT id, event_id, name, sort_order FROM sections
+       WHERE event_id IN (${ph}) ORDER BY sort_order ASC`,
+    )
+    .bind(...ids)
+    .all<{ id: string; event_id: string; name: string; sort_order: number }>();
+
+  const secIds = secRes.results.map((s) => s.id);
+  const secPh = secIds.map(() => '?').join(',') || 'NULL';
+  const slotRes = secIds.length
+    ? await db
+        .prepare(
+          `SELECT section_id, position, claimed_by, claimer_token, claimed_at
+           FROM slots WHERE section_id IN (${secPh}) ORDER BY position ASC`,
+        )
+        .bind(...secIds)
+        .all<{
+          section_id: string;
+          position: number;
+          claimed_by: string | null;
+          claimer_token: string | null;
+          claimed_at: string | null;
+        }>()
+    : { results: [] as never[] };
+
+  const noteRes = await db
+    .prepare(
+      `SELECT id, event_id, text, claimer_token, claimed_at FROM notes
+       WHERE event_id IN (${ph}) ORDER BY claimed_at ASC`,
+    )
+    .bind(...ids)
+    .all<{
+      id: string;
+      event_id: string;
+      text: string;
+      claimer_token: string;
+      claimed_at: string;
+    }>();
+
+  return events.map((e) => ({
+    id: e.id,
+    type: e.type,
+    title: e.title,
+    startAt: e.start_at,
+    endAt: e.end_at || '',
+    location: e.location || '',
+    description: e.description || '',
+    createdAt: e.created_at,
+    sections: secRes.results
+      .filter((s) => s.event_id === e.id)
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        slots: slotRes.results
+          .filter((sl) => sl.section_id === s.id)
+          .map((sl) => ({
+            position: sl.position,
+            claimedBy: sl.claimed_by,
+            claimerToken: sl.claimer_token,
+            claimedAt: sl.claimed_at,
+          })),
+      })),
+    notes: noteRes.results
+      .filter((n) => n.event_id === e.id)
+      .map((n) => ({
+        id: n.id,
+        text: n.text,
+        claimerToken: n.claimer_token,
+        claimedAt: n.claimed_at,
+      })),
+  }));
+}
+
+async function loadOne(db: D1Database, id: string) {
+  const r = await loadEvents(db, id);
+  return r[0] || null;
+}
+
+// Build insert statements for a full event payload (create / replace).
+function eventInsertBatch(db: D1Database, ev: Json, organizerToken: string) {
+  const now = new Date().toISOString();
+  const id = String(ev.id || uid());
+  const stmts: D1PreparedStatement[] = [];
+  stmts.push(
+    db
+      .prepare(
+        `INSERT INTO events (id, type, title, start_at, end_at, location, description, organizer_token, created_at, updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      )
+      .bind(
+        id,
+        String(ev.type || 'other'),
+        String(ev.title || ''),
+        String(ev.startAt || ''),
+        (ev.endAt as string) || null,
+        (ev.location as string) || null,
+        (ev.description as string) || null,
+        organizerToken,
+        String(ev.createdAt || now),
+        now,
+      ),
+  );
+  const sections = Array.isArray(ev.sections) ? (ev.sections as Json[]) : [];
+  sections.forEach((sec, si) => {
+    const secId = String(sec.id || uid());
+    stmts.push(
+      db
+        .prepare(
+          `INSERT INTO sections (id, event_id, name, sort_order) VALUES (?,?,?,?)`,
+        )
+        .bind(secId, id, String(sec.name || ''), si),
+    );
+    const slots = Array.isArray(sec.slots) ? (sec.slots as Json[]) : [];
+    slots.forEach((sl, idx) => {
+      stmts.push(
+        db
+          .prepare(
+            `INSERT INTO slots (id, section_id, position, claimed_by, claimer_token, claimed_at)
+             VALUES (?,?,?,?,?,?)`,
+          )
+          .bind(
+            uid(),
+            secId,
+            (sl.position as number) || idx + 1,
+            (sl.claimedBy as string) || null,
+            (sl.claimerToken as string) || null,
+            (sl.claimedAt as string) || null,
+          ),
+      );
+    });
+  });
+  const notes = Array.isArray(ev.notes) ? (ev.notes as Json[]) : [];
+  notes.forEach((n) => {
+    stmts.push(
+      db
+        .prepare(
+          `INSERT INTO notes (id, event_id, text, claimer_token, claimed_at) VALUES (?,?,?,?,?)`,
+        )
+        .bind(
+          String(n.id || uid()),
+          id,
+          String(n.text || ''),
+          String(n.claimerToken || ''),
+          String(n.claimedAt || now),
+        ),
+    );
+  });
+  return { id, stmts };
+}
+
+export const onRequest = async (ctx: EventContext): Promise<Response> => {
+  const { request, env } = ctx;
+  const raw = ctx.params.path;
+  const parts = Array.isArray(raw) ? raw : [raw];
+  const method = request.method;
+
+  let body: Json = {};
+  if (method === 'POST' || method === 'PATCH' || method === 'DELETE') {
+    try {
+      const t = await request.text();
+      body = t ? JSON.parse(t) : {};
+    } catch {
+      body = {};
+    }
+  }
+
+  const isAdminReq = parts[0] === 'admin';
+  if (isAdminReq) {
+    const tok = request.headers.get('X-Organizer-Token') || '';
+    if (!env.ORGANIZER_TOKEN || tok !== env.ORGANIZER_TOKEN) {
+      return err(401, '管理員權杖無效');
+    }
+  }
+
+  try {
+    // ---------- public ----------
+    if (!isAdminReq && parts[0] === 'events') {
+      // GET /api/events
+      if (parts.length === 1 && method === 'GET') {
+        return json(await loadEvents(env.DB));
+      }
+      const eid = parts[1];
+      if (!eid) return err(404, 'not found');
+
+      // GET /api/events/:id
+      if (parts.length === 2 && method === 'GET') {
+        const ev = await loadOne(env.DB, eid);
+        return ev ? json(ev) : err(404, '搵唔到此活動');
+      }
+
+      // POST /api/events/:id/claim  (atomic)
+      if (parts[2] === 'claim' && method === 'POST') {
+        const { sectionId, position, claimerToken, name } = body as {
+          sectionId: string;
+          position: number;
+          claimerToken: string;
+          name: string;
+        };
+        if (!sectionId || !position || !claimerToken || !String(name).trim())
+          return err(400, '資料不完整');
+        const res = await env.DB.prepare(
+          `UPDATE slots SET claimed_by = ?, claimer_token = ?, claimed_at = ?
+           WHERE section_id = ? AND position = ? AND claimed_by IS NULL`,
+        )
+          .bind(
+            String(name).trim(),
+            claimerToken,
+            new Date().toISOString(),
+            sectionId,
+            position,
+          )
+          .run();
+        if (res.meta.changes !== 1) {
+          return err(409, '呢個位啱啱畀人搶咗，揀第個位啦');
+        }
+        return json(await loadOne(env.DB, eid));
+      }
+
+      // POST /api/events/:id/unclaim
+      if (parts[2] === 'unclaim' && method === 'POST') {
+        const { sectionId, position, claimerToken } = body as {
+          sectionId: string;
+          position: number;
+          claimerToken: string;
+        };
+        await env.DB.prepare(
+          `UPDATE slots SET claimed_by = NULL, claimer_token = NULL, claimed_at = NULL
+           WHERE section_id = ? AND position = ? AND claimer_token = ?`,
+        )
+          .bind(sectionId, position, claimerToken)
+          .run();
+        return json(await loadOne(env.DB, eid));
+      }
+
+      // POST /api/events/:id/notes
+      if (parts[2] === 'notes' && parts.length === 3 && method === 'POST') {
+        const { claimerToken, text } = body as {
+          claimerToken: string;
+          text: string;
+        };
+        if (!claimerToken || !String(text).trim()) return err(400, '資料不完整');
+        await env.DB.prepare(
+          `INSERT INTO notes (id, event_id, text, claimer_token, claimed_at) VALUES (?,?,?,?,?)`,
+        )
+          .bind(
+            uid(),
+            eid,
+            String(text).trim(),
+            claimerToken,
+            new Date().toISOString(),
+          )
+          .run();
+        return json(await loadOne(env.DB, eid));
+      }
+
+      // DELETE /api/events/:id/notes/:noteId  (own note only)
+      if (parts[2] === 'notes' && parts[3] && method === 'DELETE') {
+        const { claimerToken } = body as { claimerToken: string };
+        await env.DB.prepare(
+          `DELETE FROM notes WHERE id = ? AND event_id = ? AND claimer_token = ?`,
+        )
+          .bind(parts[3], eid, claimerToken)
+          .run();
+        return json(await loadOne(env.DB, eid));
+      }
+    }
+
+    // ---------- admin ----------
+    if (isAdminReq) {
+      if (parts[1] === 'verify' && method === 'GET') return json({ ok: true });
+
+      // POST /api/admin/seed  — wipe + load demo data (for re-running the pitch)
+      if (parts[1] === 'seed' && method === 'POST') {
+        await env.DB.prepare(`DELETE FROM events`).run();
+        for (const ev of sampleEvents()) {
+          const { stmts } = eventInsertBatch(
+            env.DB,
+            ev as unknown as Json,
+            env.ORGANIZER_TOKEN,
+          );
+          await env.DB.batch(stmts);
+        }
+        return json(await loadEvents(env.DB));
+      }
+
+      if (parts[1] === 'events') {
+        // POST /api/admin/events
+        if (parts.length === 2 && method === 'POST') {
+          const { id, stmts } = eventInsertBatch(
+            env.DB,
+            body,
+            env.ORGANIZER_TOKEN,
+          );
+          await env.DB.batch(stmts);
+          return json(await loadOne(env.DB, id), 201);
+        }
+        const eid = parts[2];
+        if (!eid) return err(404, 'not found');
+
+        // PATCH /api/admin/events/:id  (replace event tree)
+        if (parts.length === 3 && method === 'PATCH') {
+          await env.DB.prepare(`DELETE FROM events WHERE id = ?`)
+            .bind(eid)
+            .run();
+          const payload = { ...body, id: eid };
+          const { stmts } = eventInsertBatch(
+            env.DB,
+            payload,
+            env.ORGANIZER_TOKEN,
+          );
+          await env.DB.batch(stmts);
+          return json(await loadOne(env.DB, eid));
+        }
+
+        // DELETE /api/admin/events/:id
+        if (parts.length === 3 && method === 'DELETE') {
+          await env.DB.prepare(`DELETE FROM events WHERE id = ?`)
+            .bind(eid)
+            .run();
+          return json({ ok: true });
+        }
+
+        // POST /api/admin/events/:id/clear-slot
+        if (parts[3] === 'clear-slot' && method === 'POST') {
+          const { sectionId, position } = body as {
+            sectionId: string;
+            position: number;
+          };
+          await env.DB.prepare(
+            `UPDATE slots SET claimed_by = NULL, claimer_token = NULL, claimed_at = NULL
+             WHERE section_id = ? AND position = ?`,
+          )
+            .bind(sectionId, position)
+            .run();
+          return json(await loadOne(env.DB, eid));
+        }
+
+        // DELETE /api/admin/events/:id/notes/:noteId
+        if (parts[3] === 'notes' && parts[4] && method === 'DELETE') {
+          await env.DB.prepare(`DELETE FROM notes WHERE id = ? AND event_id = ?`)
+            .bind(parts[4], eid)
+            .run();
+          return json(await loadOne(env.DB, eid));
+        }
+      }
+    }
+
+    return err(404, 'not found');
+  } catch (e) {
+    return err(500, e instanceof Error ? e.message : 'server error');
+  }
+};

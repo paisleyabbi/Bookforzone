@@ -1,0 +1,234 @@
+import { useState } from 'react';
+import {
+  ArrowLeft,
+  Edit3,
+  Trash2,
+  MapPin,
+  Users,
+  Calendar as CalendarIcon,
+  Link2,
+  Check,
+} from 'lucide-react';
+import { C, FONT } from '../theme';
+import { totalFillCount, totalCapacity, sectionFillCount } from '../lib/events';
+import { formatEventTime } from '../lib/date';
+import { TypeBadge, DescriptionText } from './common';
+import { SlotRow } from './SlotRow';
+import { NotesSection } from './NotesSection';
+import type { EventRecord } from '../types';
+
+export function EventDetail({
+  ev,
+  userToken,
+  isAdmin,
+  onBack,
+  onClaim,
+  onUnclaim,
+  onAdminClear,
+  onAddNote,
+  onRemoveNote,
+  onAdminClearNote,
+  onEdit,
+  onDelete,
+}: {
+  ev: EventRecord;
+  userToken: string;
+  isAdmin: boolean;
+  onBack: () => void;
+  onClaim: (sectionId: string, position: number, name: string) => Promise<void>;
+  onUnclaim: (sectionId: string, position: number) => void;
+  onAdminClear: (sectionId: string, position: number) => void;
+  onAddNote: (text: string) => void;
+  onRemoveNote: (id: string) => void;
+  onAdminClearNote: (id: string) => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const filled = totalFillCount(ev);
+  const total = totalCapacity(ev);
+  const [copied, setCopied] = useState(false);
+
+  const copyLink = async () => {
+    const url = `${window.location.origin}/e/${ev.id}`;
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      window.prompt('複製此連結', url);
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-5">
+        <button
+          onClick={onBack}
+          className="flex items-center gap-1.5 text-sm py-1"
+          style={{ color: C.navy, fontFamily: FONT.body, fontWeight: 700 }}
+        >
+          <ArrowLeft size={16} /> 返回
+        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={copyLink}
+            className="flex items-center gap-1 text-sm px-3 py-1.5"
+            style={{
+              color: copied ? C.green : C.navy,
+              fontFamily: FONT.body,
+              fontWeight: 700,
+              border: `1px solid ${C.navy}33`,
+              borderRadius: '4px',
+              background: C.card,
+            }}
+            title="複製活動連結，貼去 WhatsApp"
+          >
+            {copied ? <Check size={14} /> : <Link2 size={14} />}
+            {copied ? '已複製' : '複製連結'}
+          </button>
+          {isAdmin && (
+            <>
+              <button
+                onClick={onEdit}
+                className="flex items-center gap-1 text-sm px-3 py-1.5"
+                style={{
+                  color: C.navy,
+                  fontFamily: FONT.body,
+                  fontWeight: 700,
+                  border: `1px solid ${C.navy}33`,
+                  borderRadius: '4px',
+                  background: C.card,
+                }}
+              >
+                <Edit3 size={14} /> 編輯
+              </button>
+              <button
+                onClick={() => {
+                  if (confirm('確定刪除此活動?')) onDelete();
+                }}
+                className="flex items-center gap-1 text-sm px-3 py-1.5"
+                style={{
+                  color: C.red,
+                  fontFamily: FONT.body,
+                  fontWeight: 700,
+                  border: `1px solid ${C.red}33`,
+                  borderRadius: '4px',
+                  background: C.card,
+                }}
+              >
+                <Trash2 size={14} /> 刪除
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div
+        style={{
+          background: C.card,
+          border: `1px solid ${C.border}`,
+          borderRadius: '6px',
+          padding: '22px',
+        }}
+      >
+        <div className="flex items-center gap-2.5 mb-3">
+          <TypeBadge type={ev.type} size="lg" />
+        </div>
+
+        <h1
+          className="leading-tight mb-4"
+          style={{
+            fontFamily: FONT.body,
+            color: C.ink,
+            fontWeight: 900,
+            fontSize: '24px',
+            letterSpacing: '-0.01em',
+          }}
+        >
+          {ev.title || '(未命名)'}
+        </h1>
+
+        <div
+          className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-5 text-sm"
+          style={{ color: C.inkSoft, fontFamily: FONT.body }}
+        >
+          <div className="flex items-center gap-1.5">
+            <CalendarIcon size={14} />
+            {formatEventTime(ev.startAt, ev.endAt)}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <MapPin size={14} />
+            {ev.location || '—'}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Users size={14} />
+            {filled} / {total}
+          </div>
+        </div>
+
+        {ev.description && (
+          <div
+            className="mb-6 pb-6"
+            style={{ borderBottom: `1px solid ${C.borderSoft}` }}
+          >
+            <DescriptionText text={ev.description} />
+          </div>
+        )}
+
+        <div className="space-y-6">
+          {ev.sections.map((sec) => {
+            const cnt = sectionFillCount(sec);
+            return (
+              <div key={sec.id}>
+                <div
+                  className="flex items-baseline justify-between mb-2 pb-1.5"
+                  style={{ borderBottom: `2px solid ${C.navy}` }}
+                >
+                  <h3
+                    style={{
+                      fontFamily: FONT.body,
+                      color: C.navy,
+                      fontWeight: 800,
+                      fontSize: '15px',
+                      letterSpacing: '0.05em',
+                    }}
+                  >
+                    {sec.name}
+                  </h3>
+                  <span
+                    className="text-xs tabular-nums"
+                    style={{ color: C.muted, fontFamily: FONT.body }}
+                  >
+                    {cnt} / {sec.slots.length}
+                  </span>
+                </div>
+                <div className="space-y-0.5">
+                  {sec.slots.map((slot) => (
+                    <SlotRow
+                      key={slot.position}
+                      slot={slot}
+                      isAdmin={isAdmin}
+                      isMine={slot.claimerToken === userToken}
+                      onClaim={(name) => onClaim(sec.id, slot.position, name)}
+                      onUnclaim={() => onUnclaim(sec.id, slot.position)}
+                      onAdminClear={() => onAdminClear(sec.id, slot.position)}
+                    />
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+
+          <NotesSection
+            notes={ev.notes || []}
+            userToken={userToken}
+            isAdmin={isAdmin}
+            onAdd={onAddNote}
+            onRemove={onRemoveNote}
+            onAdminClear={onAdminClearNote}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

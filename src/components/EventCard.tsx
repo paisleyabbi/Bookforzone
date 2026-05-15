@@ -1,0 +1,148 @@
+import { C, FONT } from '../theme';
+import { typeCfg } from '../lib/eventTypes';
+import { totalFillCount, totalCapacity } from '../lib/events';
+import { formatShortDate, formatTimeOnly, WEEKDAYS_EN } from '../lib/date';
+import { TypeBadge } from './common';
+import type { EventRecord } from '../types';
+
+export function EventCard({
+  ev,
+  onOpen,
+}: {
+  ev: EventRecord;
+  onOpen: () => void;
+}) {
+  const filled = totalFillCount(ev);
+  const total = totalCapacity(ev);
+  const pct = total > 0 ? (filled / total) * 100 : 0;
+  const isFull = filled === total && total > 0;
+  const cfg = typeCfg(ev.type);
+
+  return (
+    <button
+      onClick={onOpen}
+      className="w-full text-left transition-all hover:-translate-y-0.5"
+      style={{
+        background: C.card,
+        border: `1px solid ${C.border}`,
+        borderRadius: '6px',
+        padding: '16px',
+        boxShadow: '0 1px 3px rgba(15, 23, 41, 0.06)',
+      }}
+    >
+      <div className="flex items-stretch gap-3.5">
+        <div
+          className="flex flex-col items-center justify-center shrink-0 relative"
+          style={{
+            width: '60px',
+            background: cfg.color,
+            color: 'white',
+            borderRadius: '4px',
+            padding: '8px 0',
+          }}
+        >
+          <div
+            style={{
+              fontFamily: FONT.number,
+              fontSize: '20px',
+              lineHeight: 1,
+              letterSpacing: '-0.02em',
+            }}
+          >
+            {formatShortDate(ev.startAt)}
+          </div>
+          <div
+            style={{
+              fontFamily: FONT.body,
+              fontSize: '9px',
+              opacity: 0.85,
+              marginTop: '4px',
+              letterSpacing: '0.08em',
+              fontWeight: 600,
+            }}
+          >
+            {WEEKDAYS_EN[new Date(ev.startAt).getDay()] || ''}
+          </div>
+        </div>
+
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 mb-1.5">
+            <TypeBadge type={ev.type} size="sm" />
+            <span
+              style={{
+                color: cfg.color,
+                fontFamily: FONT.body,
+                fontSize: '10.5px',
+                fontWeight: 700,
+                letterSpacing: '0.04em',
+              }}
+            >
+              {cfg.label}
+            </span>
+            <div className="flex-1" />
+            {isFull && (
+              <span
+                className="text-xs px-1.5 py-0.5"
+                style={{
+                  background: C.navy,
+                  color: 'white',
+                  borderRadius: '2px',
+                  fontFamily: FONT.body,
+                  fontWeight: 700,
+                }}
+              >
+                已滿
+              </span>
+            )}
+          </div>
+
+          <h3
+            className="leading-tight mb-1"
+            style={{
+              fontFamily: FONT.body,
+              color: C.ink,
+              fontWeight: 700,
+              fontSize: '16px',
+            }}
+          >
+            {ev.title || '(未命名)'}
+          </h3>
+
+          <div
+            className="flex items-center gap-3 text-xs"
+            style={{ color: C.muted, fontFamily: FONT.body }}
+          >
+            <span>
+              {formatTimeOnly(ev.startAt)}
+              {ev.endAt ? `–${formatTimeOnly(ev.endAt)}` : ''}
+            </span>
+            <span className="truncate">📍 {ev.location || '—'}</span>
+          </div>
+
+          <div className="mt-2.5">
+            <div
+              className="text-xs flex items-center justify-between mb-1"
+              style={{ color: C.muted, fontFamily: FONT.body }}
+            >
+              <span>
+                {filled} / {total}
+              </span>
+            </div>
+            <div
+              className="h-1.5 rounded-full overflow-hidden"
+              style={{ background: C.borderSoft }}
+            >
+              <div
+                className="h-full transition-all"
+                style={{
+                  width: `${pct}%`,
+                  background: isFull ? C.yellow : cfg.color,
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </button>
+  );
+}

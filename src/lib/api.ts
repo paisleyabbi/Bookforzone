@@ -1,0 +1,109 @@
+import type { EventRecord } from '../types';
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function req<T>(
+  path: string,
+  opts: RequestInit & { organizerToken?: string } = {},
+): Promise<T> {
+  const { organizerToken, ...init } = opts;
+  const headers = new Headers(init.headers);
+  if (init.body) headers.set('Content-Type', 'application/json');
+  if (organizerToken) headers.set('X-Organizer-Token', organizerToken);
+  const res = await fetch(path, { ...init, headers });
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!res.ok) {
+    throw new ApiError(res.status, (data && data.error) || res.statusText);
+  }
+  return data as T;
+}
+
+export const api = {
+  listEvents: () => req<EventRecord[]>('/api/events'),
+
+  getEvent: (id: string) => req<EventRecord>(`/api/events/${id}`),
+
+  claim: (
+    id: string,
+    body: { sectionId: string; position: number; claimerToken: string; name: string },
+  ) =>
+    req<EventRecord>(`/api/events/${id}/claim`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  unclaim: (
+    id: string,
+    body: { sectionId: string; position: number; claimerToken: string },
+  ) =>
+    req<EventRecord>(`/api/events/${id}/unclaim`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  addNote: (id: string, body: { claimerToken: string; text: string }) =>
+    req<EventRecord>(`/api/events/${id}/notes`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  removeNote: (id: string, noteId: string, body: { claimerToken: string }) =>
+    req<EventRecord>(`/api/events/${id}/notes/${noteId}`, {
+      method: 'DELETE',
+      body: JSON.stringify(body),
+    }),
+
+  // ----- admin -----
+  verifyAdmin: (organizerToken: string) =>
+    req<{ ok: true }>('/api/admin/verify', { organizerToken }),
+
+  seedDemo: (organizerToken: string) =>
+    req<EventRecord[]>('/api/admin/seed', {
+      method: 'POST',
+      organizerToken,
+    }),
+
+  createEvent: (ev: EventRecord, organizerToken: string) =>
+    req<EventRecord>('/api/admin/events', {
+      method: 'POST',
+      body: JSON.stringify(ev),
+      organizerToken,
+    }),
+
+  updateEvent: (ev: EventRecord, organizerToken: string) =>
+    req<EventRecord>(`/api/admin/events/${ev.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(ev),
+      organizerToken,
+    }),
+
+  deleteEvent: (id: string, organizerToken: string) =>
+    req<{ ok: true }>(`/api/admin/events/${id}`, {
+      method: 'DELETE',
+      organizerToken,
+    }),
+
+  adminClearSlot: (
+    id: string,
+    body: { sectionId: string; position: number },
+    organizerToken: string,
+  ) =>
+    req<EventRecord>(`/api/admin/events/${id}/clear-slot`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+      organizerToken,
+    }),
+
+  adminRemoveNote: (id: string, noteId: string, organizerToken: string) =>
+    req<EventRecord>(`/api/admin/events/${id}/notes/${noteId}`, {
+      method: 'DELETE',
+      organizerToken,
+    }),
+};
