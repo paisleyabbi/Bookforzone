@@ -1,0 +1,11 @@
+-- Run this ONCE against any D1 database that was created before the
+-- channel/members feature (i.e. an existing production DB). Fresh DBs
+-- get the column from schema.sql and do not need this.
+--
+--   npx wrangler d1 execute bookfort-events --remote \
+--     --file=migrations/0001_add_channels_to_events.sql
+--
+-- SQLite has no "ADD COLUMN IF NOT EXISTS"; running this twice errors
+-- with "duplicate column name: channels" — that is harmless and just
+-- means the migration was already applied.
+ALTER TABLE events ADD COLUMN channels TEXT;

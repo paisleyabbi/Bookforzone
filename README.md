@@ -22,7 +22,9 @@ Stack: Vite + React + TypeScript · Cloudflare Pages Functions · Cloudflare D1
 
 - [`DEPLOY.md`](./DEPLOY.md) — step-by-step Cloudflare account setup → live URL
   (hand this to another agent or follow it yourself)
-- [`schema.sql`](./schema.sql) — D1 database schema
+- [`schema.sql`](./schema.sql) — D1 database schema (fresh DBs only)
+- [`migrations/`](./migrations) — run these against an **already-deployed**
+  D1 DB after pulling new schema changes
 - This file — overview, routes, local dev
 
 ## What works
@@ -134,6 +136,20 @@ npx wrangler pages secret put ORGANIZER_TOKEN --project-name=bookfort-events
 npm run build
 npx wrangler pages deploy dist --project-name=bookfort-events
 ```
+
+**Upgrading an existing deployment** (DB already created before the
+channel/members feature): `schema.sql` won't alter an existing table, so run
+the migration once, then redeploy:
+
+```bash
+npx wrangler d1 execute bookfort-events --remote \
+  --file=migrations/0001_add_channels_to_events.sql
+npm run build && npx wrangler pages deploy dist --project-name=bookfort-events
+```
+
+(`D1_ERROR: no such column: channels` means this step was skipped. Re-running
+the migration is safe — a "duplicate column name" error just means it already
+applied.)
 
 Wrangler prints a `https://bookfort-events.pages.dev` URL. Don't share `/`
 (it's a neutral landing): post **`/c/reading`** in the 書識圈 WhatsApp channel,
