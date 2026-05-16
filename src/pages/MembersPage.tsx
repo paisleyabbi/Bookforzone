@@ -12,15 +12,14 @@ export function MembersPage() {
   const { token } = useParams();
   const nav = useNavigate();
   const toast = useToast();
-  const [state, setState] = useState<'checking' | 'ok' | 'bad'>('checking');
+  const [state, setState] = useState<'checking' | 'ok' | 'bad'>(() =>
+    token ? 'checking' : 'bad',
+  );
   const [events, setEvents] = useState<EventRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!token) {
-      setState('bad');
-      return;
-    }
+    if (!token) return;
     api
       .memberCheck(token)
       .then((r) => setState(r.ok ? 'ok' : 'bad'))

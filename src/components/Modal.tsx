@@ -14,6 +14,9 @@ type ModalCtx = (req: ModalReq) => Promise<boolean>;
 
 const Ctx = createContext<ModalCtx>(async () => false);
 
+// Hook colocated with its provider by design; splitting would only
+// affect dev fast-refresh of this single file.
+// eslint-disable-next-line react-refresh/only-export-components
 export const useModal = () => useContext(Ctx);
 
 export function ModalProvider({ children }: { children: React.ReactNode }) {

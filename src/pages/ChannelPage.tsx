@@ -13,16 +13,12 @@ export function ChannelPage() {
   const { slug } = useParams();
   const nav = useNavigate();
   const toast = useToast();
-  const [events, setEvents] = useState<EventRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-
   const known = CHANNELS.some((c) => c.slug === slug);
+  const [events, setEvents] = useState<EventRecord[]>([]);
+  const [loading, setLoading] = useState(known);
 
   useEffect(() => {
-    if (!known) {
-      setLoading(false);
-      return;
-    }
+    if (!known) return;
     let alive = true;
     api
       .listEvents()

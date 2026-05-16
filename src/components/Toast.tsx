@@ -4,6 +4,9 @@ import { C, FONT } from '../theme';
 type ToastCtx = (msg: string, kind?: 'info' | 'error') => void;
 const Ctx = createContext<ToastCtx>(() => {});
 
+// Hook colocated with its provider by design; splitting would only
+// affect dev fast-refresh of this single file.
+// eslint-disable-next-line react-refresh/only-export-components
 export const useToast = () => useContext(Ctx);
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {

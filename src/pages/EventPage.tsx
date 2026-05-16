@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { C } from '../theme';
 import { api, ApiError } from '../lib/api';
@@ -13,9 +13,9 @@ export function EventPage({ admin }: { admin: boolean }) {
   const nav = useNavigate();
   const toast = useToast();
   const [ev, setEv] = useState<EventRecord | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(id));
   const [notFound, setNotFound] = useState(false);
-  const userToken = useRef(getClaimerToken()).current;
+  const [userToken] = useState(getClaimerToken);
   const base = admin ? `/admin/${token}` : '';
 
   const refresh = useCallback(async () => {
@@ -31,8 +31,24 @@ export function EventPage({ admin }: { admin: boolean }) {
   }, [id]);
 
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    if (!id) return;
+    let alive = true;
+    api
+      .getEvent(id)
+      .then((e) => {
+        if (alive) setEv(e);
+      })
+      .catch((err) => {
+        if (alive && err instanceof ApiError && err.status === 404)
+          setNotFound(true);
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [id]);
 
   // Keep the shared list live without a manual reload.
   useEffect(() => {

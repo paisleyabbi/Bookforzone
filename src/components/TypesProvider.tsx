@@ -30,6 +30,9 @@ const TypesCtx = createContext<Ctx>({
   reload: async () => {},
 });
 
+// Hook colocated with its provider by design; splitting would only
+// affect dev fast-refresh of this single file.
+// eslint-disable-next-line react-refresh/only-export-components
 export const useTypes = () => useContext(TypesCtx);
 
 export function TypesProvider({ children }: { children: React.ReactNode }) {
@@ -45,8 +48,19 @@ export function TypesProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    reload();
-  }, [reload]);
+    let alive = true;
+    api
+      .getEventTypes()
+      .then((list) => {
+        if (alive) setCustom(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {
+        if (alive) setCustom([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const { map, keys } = mergeTypes(custom);
 
