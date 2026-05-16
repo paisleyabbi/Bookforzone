@@ -15,6 +15,7 @@ CREATE TABLE events (
   end_at TEXT,
   location TEXT,
   description TEXT,
+  channels TEXT,
   organizer_token TEXT NOT NULL,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL

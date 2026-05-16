@@ -116,6 +116,7 @@ function sampleEvents() {
       id: uid(),
       type: 'bookclub',
       emoji: '📚',
+      channels: ['reading'],
       title: '盲盒讀書會',
       startAt: fri,
       endAt: withTime(fri, 21, 30),
@@ -176,6 +177,7 @@ function sampleEvents() {
       id: uid(),
       type: 'mystery_short',
       emoji: '🕵️',
+      channels: ['games'],
       title: '短推理劇本殺',
       startAt: wed,
       endAt: withTime(wed, 22, 30),
@@ -210,13 +212,14 @@ type EventRow = {
   end_at: string | null;
   location: string | null;
   description: string | null;
+  channels: string | null;
   created_at: string;
 };
 
 async function loadEvents(db: D1Database, eventId?: string) {
   const where = eventId ? 'WHERE id = ?' : '';
   const evStmt = db.prepare(
-    `SELECT id, type, emoji, title, start_at, end_at, location, description, created_at
+    `SELECT id, type, emoji, title, start_at, end_at, location, description, channels, created_at
      FROM events ${where} ORDER BY start_at ASC`,
   );
   const evRes = await (eventId ? evStmt.bind(eventId) : evStmt).all<EventRow>();
@@ -286,6 +289,14 @@ async function loadEvents(db: D1Database, eventId?: string) {
     endAt: e.end_at || '',
     location: e.location || '',
     description: e.description || '',
+    channels: ((): string[] => {
+      try {
+        const v = e.channels ? JSON.parse(e.channels) : [];
+        return Array.isArray(v) ? v : [];
+      } catch {
+        return [];
+      }
+    })(),
     subscriberCount: subCount[e.id] || 0,
     createdAt: e.created_at,
     sections: secRes.results
@@ -326,8 +337,8 @@ function eventInsertBatch(db: D1Database, ev: Json, organizerToken: string) {
   stmts.push(
     db
       .prepare(
-        `INSERT INTO events (id, type, emoji, title, start_at, end_at, location, description, organizer_token, created_at, updated_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+        `INSERT INTO events (id, type, emoji, title, start_at, end_at, location, description, channels, organizer_token, created_at, updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
       )
       .bind(
         id,
@@ -338,6 +349,9 @@ function eventInsertBatch(db: D1Database, ev: Json, organizerToken: string) {
         (ev.endAt as string) || null,
         (ev.location as string) || null,
         (ev.description as string) || null,
+        JSON.stringify(
+          Array.isArray(ev.channels) ? (ev.channels as string[]) : [],
+        ),
         organizerToken,
         String(ev.createdAt || now),
         now,
@@ -432,6 +446,12 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
         list = [];
       }
       return json(Array.isArray(list) ? list : []);
+    }
+
+    // GET /api/member/:token — validate the rotating members link token
+    if (!isAdminReq && parts[0] === 'member' && parts[1] && method === 'GET') {
+      const tok = await getSetting(env.DB, 'member_token');
+      return json({ ok: !!tok && parts[1] === tok });
     }
 
     if (!isAdminReq && parts[0] === 'events') {
@@ -646,6 +666,57 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
           );
           return json(list);
         }
+      }
+
+      // GET/PUT /api/admin/member-token — rotating members-page link token
+      if (parts[1] === 'member-token') {
+        if (method === 'GET') {
+          return json({ token: await getSetting(env.DB, 'member_token') });
+        }
+        if (method === 'PUT') {
+          const t = String((body as { token?: string }).token || '').trim();
+          await setSetting(env.DB, 'member_token', t);
+          return json({ token: t });
+        }
+      }
+
+      // GET/PUT /api/admin/channel-config — per-channel default type lists
+      if (parts[1] === 'channel-config') {
+        const DEFAULT = {
+          reading: ['bookclub', 'coffee', 'english'],
+          games: ['mystery_long', 'mystery_short'],
+        };
+        if (method === 'GET') {
+          const raw = await getSetting(env.DB, 'channel_config');
+          let cfg: unknown = null;
+          try {
+            cfg = raw ? JSON.parse(raw) : null;
+          } catch {
+            cfg = null;
+          }
+          return json(cfg && typeof cfg === 'object' ? cfg : DEFAULT);
+        }
+        if (method === 'PUT') {
+          const cfg = (body as { config?: unknown }).config;
+          if (!cfg || typeof cfg !== 'object') return err(400, '格式錯誤');
+          await setSetting(env.DB, 'channel_config', JSON.stringify(cfg));
+          return json(cfg);
+        }
+      }
+
+      // POST /api/admin/events/:id/channels — release / hold per channel
+      if (
+        parts[1] === 'events' &&
+        parts[2] &&
+        parts[3] === 'channels' &&
+        method === 'POST'
+      ) {
+        const chans = (body as { channels?: unknown }).channels;
+        if (!Array.isArray(chans)) return err(400, '格式錯誤');
+        await env.DB.prepare(`UPDATE events SET channels = ? WHERE id = ?`)
+          .bind(JSON.stringify(chans), parts[2])
+          .run();
+        return json(await loadOne(env.DB, parts[2]));
       }
 
       // POST /api/admin/seed  — wipe + load demo data (for re-running the pitch)

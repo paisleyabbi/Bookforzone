@@ -50,6 +50,9 @@ export type EventRecord = {
   description: string;
   sections: Section[];
   notes: Note[];
+  channels?: string[];
   subscriberCount?: number;
   createdAt: string;
 };
+
+export type ChannelConfig = { reading: string[]; games: string[] };

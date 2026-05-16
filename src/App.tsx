@@ -18,6 +18,10 @@ import { EventPage } from './pages/EventPage';
 import { EditorPage } from './pages/EditorPage';
 import { ProfilesPage } from './pages/ProfilesPage';
 import { BatchPage } from './pages/BatchPage';
+import { ChannelsPage } from './pages/ChannelsPage';
+import { LandingPage } from './pages/LandingPage';
+import { ChannelPage } from './pages/ChannelPage';
+import { MembersPage } from './pages/MembersPage';
 
 function AdminGate({ children }: { children: React.ReactNode }) {
   const { token } = useParams();
@@ -79,7 +83,9 @@ export default function App() {
         <ModalProvider>
           <TypesProvider>
           <Routes>
-            <Route path="/" element={<Home admin={false} />} />
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/c/:slug" element={<ChannelPage />} />
+            <Route path="/m/:token" element={<MembersPage />} />
             <Route path="/e/:id" element={<EventPage admin={false} />} />
 
             <Route
@@ -87,6 +93,14 @@ export default function App() {
               element={
                 <AdminGate>
                   <Home admin />
+                </AdminGate>
+              }
+            />
+            <Route
+              path="/admin/:token/channels"
+              element={
+                <AdminGate>
+                  <ChannelsPage />
                 </AdminGate>
               }
             />

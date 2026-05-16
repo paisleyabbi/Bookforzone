@@ -12,6 +12,7 @@ import {
   MessageSquare,
 } from 'lucide-react';
 import { eventToWhatsApp } from '../lib/whatsapp';
+import { CHANNELS } from '../lib/channels';
 import { C, FONT } from '../theme';
 import { totalFillCount, totalCapacity, sectionFillCount } from '../lib/events';
 import { formatEventTime } from '../lib/date';
@@ -37,6 +38,7 @@ export function EventDetail({
   onDelete,
   onSubscribe,
   onPublish,
+  onSetChannels,
 }: {
   ev: EventRecord;
   userToken: string;
@@ -53,6 +55,7 @@ export function EventDetail({
   onDelete: () => void;
   onSubscribe: (contact: string) => Promise<void>;
   onPublish?: () => void;
+  onSetChannels?: (channels: string[]) => void;
 }) {
   const modal = useModal();
   const filled = totalFillCount(ev);
@@ -270,6 +273,62 @@ export function EventDetail({
             {filled} / {total}
           </div>
         </div>
+
+        {isAdmin && !previewMode && onSetChannels && (
+          <div
+            className="flex flex-wrap items-center gap-1.5 mb-5 p-2.5"
+            style={{
+              background: C.bgSoft,
+              border: `1px solid ${C.borderSoft}`,
+              borderRadius: '6px',
+            }}
+          >
+            <span
+              className="text-xs whitespace-nowrap"
+              style={{ color: C.muted, fontFamily: FONT.body, fontWeight: 700 }}
+            >
+              發佈頻道：
+            </span>
+            <span
+              className="px-2 py-0.5 text-xs whitespace-nowrap"
+              style={{
+                background: C.navy,
+                color: 'white',
+                borderRadius: '999px',
+                fontFamily: FONT.body,
+                fontWeight: 700,
+              }}
+            >
+              會員專頁 ✓
+            </span>
+            {CHANNELS.map((ch) => {
+              const on = (ev.channels || []).includes(ch.slug);
+              return (
+                <button
+                  key={ch.slug}
+                  onClick={() => {
+                    const cur = new Set(ev.channels || []);
+                    if (cur.has(ch.slug)) cur.delete(ch.slug);
+                    else cur.add(ch.slug);
+                    onSetChannels([...cur]);
+                  }}
+                  className="px-2 py-0.5 text-xs shrink-0 whitespace-nowrap"
+                  style={{
+                    background: on ? C.green : C.card,
+                    color: on ? 'white' : C.inkSoft,
+                    border: `1px solid ${on ? C.green : C.border}`,
+                    borderRadius: '999px',
+                    fontFamily: FONT.body,
+                    fontWeight: 700,
+                  }}
+                  title={on ? '撳一下收回' : '撳一下發佈'}
+                >
+                  {ch.name} {on ? '✓ 已發佈' : '發佈'}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {ev.description && (
           <div

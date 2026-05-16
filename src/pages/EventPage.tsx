@@ -139,6 +139,21 @@ export function EventPage({ admin }: { admin: boolean }) {
     }
   };
 
+  const setChannels = async (channels: string[]) => {
+    if (!id || !token) return;
+    try {
+      setEv(await api.setEventChannels(id, channels, token));
+      toast('已更新發佈頻道');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '更新失敗', 'error');
+    }
+  };
+
+  const goBack = () => {
+    if (admin) nav(base);
+    else nav(-1);
+  };
+
   return (
     <div className="min-h-screen" style={{ background: C.bg }}>
       <Header adminToken={admin ? token : undefined} />
@@ -163,7 +178,7 @@ export function EventPage({ admin }: { admin: boolean }) {
             ev={ev}
             userToken={userToken}
             isAdmin={admin}
-            onBack={() => nav(base || '/')}
+            onBack={goBack}
             onClaim={claim}
             onUnclaim={unclaim}
             onAdminClear={adminClear}
@@ -173,6 +188,7 @@ export function EventPage({ admin }: { admin: boolean }) {
             onEdit={() => nav(`${base}/e/${id}/edit`)}
             onDelete={del}
             onSubscribe={subscribe}
+            onSetChannels={admin ? setChannels : undefined}
           />
         )}
       </main>

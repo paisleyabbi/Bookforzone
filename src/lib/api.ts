@@ -1,4 +1,9 @@
-import type { CustomEventType, EventRecord, Profile } from '../types';
+import type {
+  ChannelConfig,
+  CustomEventType,
+  EventRecord,
+  Profile,
+} from '../types';
 
 export class ApiError extends Error {
   status: number;
@@ -38,6 +43,36 @@ export const api = {
     }),
 
   getEvent: (id: string) => req<EventRecord>(`/api/events/${id}`),
+
+  memberCheck: (token: string) =>
+    req<{ ok: boolean }>(`/api/member/${encodeURIComponent(token)}`),
+
+  getMemberToken: (organizerToken: string) =>
+    req<{ token: string }>('/api/admin/member-token', { organizerToken }),
+
+  setMemberToken: (token: string, organizerToken: string) =>
+    req<{ token: string }>('/api/admin/member-token', {
+      method: 'PUT',
+      body: JSON.stringify({ token }),
+      organizerToken,
+    }),
+
+  getChannelConfig: (organizerToken: string) =>
+    req<ChannelConfig>('/api/admin/channel-config', { organizerToken }),
+
+  saveChannelConfig: (config: ChannelConfig, organizerToken: string) =>
+    req<ChannelConfig>('/api/admin/channel-config', {
+      method: 'PUT',
+      body: JSON.stringify({ config }),
+      organizerToken,
+    }),
+
+  setEventChannels: (id: string, channels: string[], organizerToken: string) =>
+    req<EventRecord>(`/api/admin/events/${id}/channels`, {
+      method: 'POST',
+      body: JSON.stringify({ channels }),
+      organizerToken,
+    }),
 
   claim: (
     id: string,

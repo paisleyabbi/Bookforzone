@@ -9,7 +9,13 @@ import { api } from '../lib/api';
 import { useToast } from './Toast';
 import { SectionsEditor } from './SectionsEditor';
 import { EventDetail } from './EventDetail';
-import type { EventRecord, Profile, Section } from '../types';
+import { CHANNELS } from '../lib/channels';
+import type {
+  ChannelConfig,
+  EventRecord,
+  Profile,
+  Section,
+} from '../types';
 
 const cloneSections = (secs: Section[]): Section[] =>
   secs.map((s) => ({
@@ -52,9 +58,14 @@ export function EventEditor({
           description: '',
           sections: [{ id: uid(), name: '報名表', slots: makeSlots(8) }],
           notes: [],
+          channels: [],
           createdAt: new Date().toISOString(),
         },
   );
+  const [chCfg, setChCfg] = useState<ChannelConfig>({
+    reading: [],
+    games: [],
+  });
 
   const [paste, setPaste] = useState('');
   const [pasteOpen, setPasteOpen] = useState(isNew);
@@ -68,7 +79,27 @@ export function EventEditor({
       .getProfiles(organizerToken)
       .then(setProfiles)
       .catch(() => {});
+    api
+      .getChannelConfig(organizerToken)
+      .then((c) =>
+        setChCfg({ reading: c.reading || [], games: c.games || [] }),
+      )
+      .catch(() => {});
   }, [organizerToken]);
+
+  const channels = draft.channels || [];
+  const toggleChannel = (slug: string) =>
+    setDraft((d) => {
+      const cur = new Set(d.channels || []);
+      if (cur.has(slug)) cur.delete(slug);
+      else cur.add(slug);
+      return { ...d, channels: [...cur] };
+    });
+  const suggested = CHANNELS.filter((ch) =>
+    (chCfg[ch.slug as 'reading' | 'games'] || []).includes(draft.type),
+  ).map((ch) => ch.slug);
+  const applySuggested = () =>
+    setDraft((d) => ({ ...d, channels: suggested }));
 
   // Profile only applies on explicit button click — prefills type/emoji/
   // title/location/description and the default sections.
@@ -449,6 +480,71 @@ export function EventEditor({
           sections={draft.sections}
           onChange={(sections) => setDraft((d) => ({ ...d, sections }))}
         />
+
+        <div>
+          <label style={labelStyle}>可見頻道</label>
+          <p
+            className="text-xs mt-1 mb-2"
+            style={{ color: C.muted, fontFamily: FONT.body }}
+          >
+            會員專頁永遠睇到。下面揀邊個公開頻道睇到（預設只限會員，稍後可發佈）。
+          </p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              className="px-2.5 py-1 text-xs whitespace-nowrap"
+              style={{
+                background: C.navy,
+                color: 'white',
+                borderRadius: '999px',
+                fontFamily: FONT.body,
+                fontWeight: 700,
+              }}
+            >
+              會員專頁 ✓
+            </span>
+            {CHANNELS.map((ch) => {
+              const on = channels.includes(ch.slug);
+              return (
+                <button
+                  key={ch.slug}
+                  onClick={() => toggleChannel(ch.slug)}
+                  className="px-2.5 py-1 text-xs shrink-0 whitespace-nowrap"
+                  style={{
+                    background: on ? C.navy : C.card,
+                    color: on ? 'white' : C.inkSoft,
+                    border: `1px solid ${on ? C.navy : C.border}`,
+                    borderRadius: '999px',
+                    fontFamily: FONT.body,
+                    fontWeight: 700,
+                  }}
+                >
+                  {ch.name} {on ? '✓' : ''}
+                </button>
+              );
+            })}
+            {suggested.length > 0 && (
+              <button
+                onClick={applySuggested}
+                className="px-2.5 py-1 text-xs shrink-0 whitespace-nowrap"
+                style={{
+                  color: C.navy,
+                  background: C.card,
+                  border: `1px solid ${C.navy}33`,
+                  borderRadius: '999px',
+                  fontFamily: FONT.body,
+                  fontWeight: 700,
+                }}
+              >
+                依類型建議：
+                {suggested
+                  .map(
+                    (s) => CHANNELS.find((c) => c.slug === s)?.name,
+                  )
+                  .join('、')}
+              </button>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );

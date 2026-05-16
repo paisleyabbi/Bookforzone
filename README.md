@@ -27,6 +27,14 @@ Stack: Vite + React + TypeScript · Cloudflare Pages Functions · Cloudflare D1
 
 ## What works
 
+- Three channel landing pages for the semi-invite WhatsApp structure:
+  `/c/reading` (書識圈), `/c/games` (玩得書識) — public links; `/m/<token>`
+  (會員專頁, all events) — token rotated monthly from the admin 頻道 page.
+  `/` is a neutral landing (links are shared inside the WhatsApp groups).
+  Each event carries a `channels` list (members always sees all); new events
+  are members-only until the admin releases them — toggle in the editor's
+  可見頻道 picker or one-tap on the admin event page. The 頻道 page also
+  fine-tunes each channel's default types (pre-fills the picker by type)
 - Public event list + month calendar (9 event types, brand visuals)
 - List filters (admin + participant): multi-select category toggle
   (讀書會 = 盲盒讀書會/靜靜品啡讀書會/English Book Club · 桌遊 = 盲盒

@@ -9,6 +9,7 @@ import {
   RotateCcw,
   SlidersHorizontal,
   Layers,
+  Share2,
   Filter,
   ChevronLeft,
   ChevronRight,
@@ -246,6 +247,20 @@ export function Home({ admin }: { admin: boolean }) {
                       }}
                     >
                       <Layers size={13} /> 批量
+                    </button>
+                    <button
+                      onClick={() => nav(`${base}/channels`)}
+                      className="flex items-center gap-1 text-xs px-2.5 py-1.5 shrink-0 whitespace-nowrap"
+                      style={{
+                        color: C.navy,
+                        background: C.card,
+                        border: `1px solid ${C.navy}33`,
+                        borderRadius: '4px',
+                        fontFamily: FONT.body,
+                        fontWeight: 700,
+                      }}
+                    >
+                      <Share2 size={13} /> 頻道
                     </button>
                     <button
                       onClick={() => nav(`${base}/new`)}
