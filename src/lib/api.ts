@@ -1,4 +1,4 @@
-import type { EventRecord } from '../types';
+import type { EventRecord, Profile } from '../types';
 
 export class ApiError extends Error {
   status: number;
@@ -83,6 +83,16 @@ export const api = {
     req<{ webhookUrl: string }>('/api/admin/settings', {
       method: 'PUT',
       body: JSON.stringify({ webhookUrl }),
+      organizerToken,
+    }),
+
+  getProfiles: (organizerToken: string) =>
+    req<Profile[]>('/api/admin/profiles', { organizerToken }),
+
+  saveProfiles: (profiles: Profile[], organizerToken: string) =>
+    req<Profile[]>('/api/admin/profiles', {
+      method: 'PUT',
+      body: JSON.stringify({ profiles }),
       organizerToken,
     }),
 

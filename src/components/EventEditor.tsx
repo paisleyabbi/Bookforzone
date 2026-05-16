@@ -1,18 +1,29 @@
-import { useState } from 'react';
-import { ArrowLeft, Plus, X, Check, ClipboardPaste } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  ArrowLeft,
+  Plus,
+  X,
+  Check,
+  ClipboardPaste,
+  Save,
+  Trash2,
+} from 'lucide-react';
 import { C, FONT } from '../theme';
 import { EVENT_TYPE_KEYS, EVENT_TYPES } from '../lib/eventTypes';
 import { makeSlots, uid } from '../lib/events';
 import { toLocalInputValue, fromLocalInputValue } from '../lib/date';
 import { parseWhatsApp } from '../lib/parseWhatsApp';
-import type { EventRecord, EventType } from '../types';
+import { api } from '../lib/api';
+import type { EventRecord, EventType, Profile } from '../types';
 
 export function EventEditor({
   initial,
+  organizerToken,
   onSave,
   onCancel,
 }: {
   initial: EventRecord | null;
+  organizerToken: string;
   onSave: (draft: EventRecord) => void;
   onCancel: () => void;
 }) {
@@ -146,6 +157,68 @@ export function EventEditor({
     }));
   };
 
+  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [profileId, setProfileId] = useState('');
+
+  useEffect(() => {
+    if (!organizerToken) return;
+    api
+      .getProfiles(organizerToken)
+      .then(setProfiles)
+      .catch(() => {});
+  }, [organizerToken]);
+
+  const applyProfile = (id: string) => {
+    setProfileId(id);
+    const p = profiles.find((x) => x.id === id);
+    if (!p) return;
+    setDraft((d) => ({
+      ...d,
+      title: p.title,
+      location: p.location,
+      description: p.description,
+      type: p.type,
+      emoji: p.emoji,
+    }));
+  };
+
+  const saveAsProfile = async () => {
+    const label = window.prompt(
+      '設定檔名稱（方便下次套用）',
+      draft.title || '',
+    );
+    if (!label || !label.trim()) return;
+    const next: Profile = {
+      id: uid(),
+      label: label.trim(),
+      title: draft.title,
+      location: draft.location,
+      description: draft.description,
+      type: draft.type,
+      emoji: draft.emoji || '',
+    };
+    const list = [...profiles, next];
+    try {
+      const saved = await api.saveProfiles(list, organizerToken);
+      setProfiles(saved);
+      setProfileId(next.id);
+    } catch {
+      alert('儲存設定檔失敗');
+    }
+  };
+
+  const deleteProfile = async () => {
+    if (!profileId) return;
+    const list = profiles.filter((p) => p.id !== profileId);
+    try {
+      const saved = await api.saveProfiles(list, organizerToken);
+      setProfiles(saved);
+      setProfileId('');
+    } catch {
+      alert('刪除設定檔失敗');
+    }
+  };
+
   const fieldStyle: React.CSSProperties = {
     background: 'white',
     border: `1px solid ${C.border}`,
@@ -206,6 +279,61 @@ export function EventEditor({
         }}
         className="space-y-5"
       >
+        <div>
+          <label style={labelStyle}>設定檔（名稱 / 地點 / 描述）</label>
+          <div className="flex flex-wrap items-center gap-2 mt-1.5">
+            <select
+              value={profileId}
+              onChange={(e) => applyProfile(e.target.value)}
+              className="flex-1 min-w-[140px] px-2 py-2 text-sm focus:outline-none"
+              style={fieldStyle}
+            >
+              <option value="">— 揀一個已儲存設定檔 —</option>
+              {profiles.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+            <button
+              onClick={saveAsProfile}
+              className="flex items-center gap-1 px-2.5 py-2 text-xs"
+              style={{
+                color: C.navy,
+                fontFamily: FONT.body,
+                fontWeight: 700,
+                border: `1px solid ${C.navy}33`,
+                borderRadius: '4px',
+                background: C.card,
+              }}
+            >
+              <Save size={13} /> 另存為設定檔
+            </button>
+            {profileId && (
+              <button
+                onClick={deleteProfile}
+                className="flex items-center gap-1 px-2.5 py-2 text-xs"
+                style={{
+                  color: C.red,
+                  fontFamily: FONT.body,
+                  fontWeight: 700,
+                  border: `1px solid ${C.red}33`,
+                  borderRadius: '4px',
+                  background: C.card,
+                }}
+              >
+                <Trash2 size={13} /> 刪除
+              </button>
+            )}
+          </div>
+          <p
+            className="text-xs mt-1"
+            style={{ color: C.muted, fontFamily: FONT.body }}
+          >
+            套用後可再用下面 WhatsApp 貼上自動填入名單同時間。
+          </p>
+        </div>
+
         <div
           style={{
             background: C.yellowBg,

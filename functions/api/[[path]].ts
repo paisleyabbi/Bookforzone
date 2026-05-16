@@ -588,6 +588,30 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
         }
       }
 
+      // GET/PUT /api/admin/profiles — reusable name/location/desc presets
+      if (parts[1] === 'profiles') {
+        if (method === 'GET') {
+          const raw = await getSetting(env.DB, 'profiles');
+          let list: unknown = [];
+          try {
+            list = raw ? JSON.parse(raw) : [];
+          } catch {
+            list = [];
+          }
+          return json(Array.isArray(list) ? list : []);
+        }
+        if (method === 'PUT') {
+          const list = (body as { profiles?: unknown }).profiles;
+          if (!Array.isArray(list)) return err(400, '格式錯誤');
+          await setSetting(
+            env.DB,
+            'profiles',
+            JSON.stringify(list.slice(0, 50)),
+          );
+          return json(list);
+        }
+      }
+
       // POST /api/admin/seed  — wipe + load demo data (for re-running the pitch)
       if (parts[1] === 'seed' && method === 'POST') {
         await env.DB.prepare(`DELETE FROM events`).run();

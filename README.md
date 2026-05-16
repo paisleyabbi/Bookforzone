@@ -32,9 +32,15 @@ Stack: Vite + React + TypeScript · Cloudflare Pages Functions · Cloudflare D1
 - **Atomic claim** — verified: 20 concurrent requests → exactly 1 winner, rest get 409
 - Anonymous identity (per-browser token) → un-claim your own slot / notes, no login
 - Admin via secret link `/admin/<token>`: create / edit / delete events, clear any slot, prefill host
-- **WhatsApp paste → auto-fill**: admin pastes an existing WhatsApp post; the
-  editor extracts title, date/time, location, sections + capacities, prefilled
-  names, type and emoji (always reviewable before save)
+- **WhatsApp paste → auto-fill** (list/timing focused): admin pastes an
+  existing WhatsApp post; the parser splits the numbered list into sections —
+  a non-numbered line between numbered blocks becomes the next section's name,
+  capacity = `lastNumber − previousSection'sLastNumber`, positions remapped,
+  free text after a number prefills that slot. Same-day timing
+  (`6月1日 1930 - 2130`). Title/location/timing are stripped from the
+  description, leaving only the price/details text. Always reviewable
+- **Saved profiles**: admin can store reusable name/location/description/type/
+  emoji presets (shared across the 4 organizers) and apply one before pasting
 - **Custom emoji per event**: admin types any keyboard emoji; it shows on the
   card, calendar chip and detail badge. Adding new event styles needs no code
   change (falls back to the type's icon if left blank)

@@ -22,6 +22,16 @@ export type Section = {
   slots: Slot[];
 };
 
+export type Profile = {
+  id: string;
+  label: string;
+  title: string;
+  location: string;
+  description: string;
+  type: EventType;
+  emoji: string;
+};
+
 export type Note = {
   id: string;
   text: string;

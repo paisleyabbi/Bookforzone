@@ -48,6 +48,7 @@ export function EditorPage() {
         ) : (
           <EventEditor
             initial={initial}
+            organizerToken={token || ''}
             onSave={save}
             onCancel={() =>
               nav(isEdit && id ? `${base}/e/${id}` : base)
