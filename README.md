@@ -54,9 +54,14 @@ Stack: Vite + React + TypeScript · Cloudflare Pages Functions · Cloudflare D1
   opt-out (shows event title, time, the name), delete, and profile save/delete
 - Admin editor: 2-step publish (儲存 → 預覽 → 確認發佈), expanded prefill list,
   mobile-friendly layout (stacked date fields, no 名額 overflow)
-- Admin-only **批量新增 (batch)** page: paste one long 盲盒讀書會 post with
-  many 🕢時間 blocks → splits the shared header from each date, previews every
-  event (date + per-section fill), drop any, then 全部發佈 creates them all
+- Admin-only **批量新增 (batch)** page, two modes:
+  - **盲盒讀書會**: one long post, shared header (title/location/price) +
+    many 🕢時間 blocks → one event per date
+  - **桌遊 / 劇本殺**: many independent posts, each with its own
+    title/emoji/時間/地點/description; `0) X` folds into the description as
+    「主持：X」 and `1)…N)` become the report list
+  Both preview every event (title + date + per-section fill), allow dropping
+  any, then 全部發佈 creates them in one request
 - Admin-only **設定檔 (profiles)** page: presets for type / emoji / title /
   location / description / default sections + capacity + prefill. The editor
   has a profile picker with an explicit 套用 button; pasting a WhatsApp list

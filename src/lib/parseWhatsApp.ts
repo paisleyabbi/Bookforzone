@@ -18,7 +18,9 @@ const TYPE_HINTS: { re: RegExp; type: EventType }[] = [
   { re: /聚會|book\s*friend|書友/, type: 'gathering' },
 ];
 
-const EMOJI_GLOBAL = /\p{Extended_Pictographic}(‍\p{Extended_Pictographic})*/gu;
+// Pictographic base + optional VS16 / skin-tone modifier, plus ZWJ sequences.
+const EMOJI_GLOBAL =
+  /\p{Extended_Pictographic}(\uFE0F|\p{Emoji_Modifier})?(\u200D\p{Extended_Pictographic}(\uFE0F|\p{Emoji_Modifier})?)*/gu;
 
 // A numbered list row: "1)" "5）" "3." "7、" — optionally with trailing text.
 // `:`/`：` are deliberately NOT delimiters so times like 19:30 never match.
@@ -295,6 +297,122 @@ export function parseWhatsAppBatch(text: string): Partial<EventRecord>[] {
     const block = lines.slice(idxs[k], end).join('\n');
     const parsed = parseWhatsApp(`${header}\n${block}`);
     if (parsed.startAt) out.push({ ...parsed, id: uid() });
+  }
+  return out;
+}
+
+// Board-game / mystery batch: every block is an INDEPENDENT event (its own
+// title / emoji / description). Layout per block:
+//   <title line (with emoji)>
+//   🕢時間: <date> <times>
+//   📍地點：<location>
+//   <free-text description lines>
+//   0) <host>      → folded into the description as 主持：<host>
+//   1) <name> ...   → the real numbered slot list (positions 1..N)
+function parseBoardgameBlock(blk: string[]): Partial<EventRecord> | null {
+  const timing = parseTiming(blk);
+  if (!timing.startAt) return null;
+  const tIdx = timing.lineIdx;
+
+  let titleLine = '';
+  let titleIdx = -1;
+  const upTo = tIdx < 0 ? blk.length : tIdx;
+  for (let i = 0; i < upTo; i++) {
+    if (blk[i].trim()) {
+      titleLine = blk[i].trim();
+      titleIdx = i;
+      break;
+    }
+  }
+  const emoji = firstEmoji(titleLine);
+  const title = titleLine
+    .replace(EMOJI_GLOBAL, '')
+    .replace(/^[\s\-–—•·*〉>›▸★☆※#]+/, '')
+    .trim();
+
+  const loc = parseLocation(blk);
+
+  const numIdx = new Set<number>();
+  let host = '';
+  const entries: { n: number; name: string }[] = [];
+  blk.forEach((l, i) => {
+    const m = l.match(NUM_LINE);
+    if (!m) return;
+    numIdx.add(i);
+    const n = parseInt(m[1], 10);
+    const name = stripNoise(m[2]);
+    if (n === 0) {
+      if (name) host = name;
+    } else {
+      entries.push({ n, name });
+    }
+  });
+
+  const maxPos = entries.length ? Math.max(...entries.map((e) => e.n)) : 1;
+  const cap = Math.max(1, maxPos);
+  const slots = makeSlots(cap);
+  for (const e of entries) {
+    if (e.n >= 1 && e.n <= cap && e.name) {
+      slots[e.n - 1] = {
+        ...slots[e.n - 1],
+        claimedBy: e.name,
+        claimerToken: '__host__',
+        claimedAt: new Date().toISOString(),
+      };
+    }
+  }
+
+  const drop = new Set<number>();
+  if (titleIdx >= 0) drop.add(titleIdx);
+  if (timing.lineIdx >= 0) drop.add(timing.lineIdx);
+  if (loc.lineIdx >= 0) drop.add(loc.lineIdx);
+  numIdx.forEach((i) => drop.add(i));
+  let desc = blk
+    .filter((_, i) => !drop.has(i))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  if (host) desc = `主持：${host}${desc ? `\n${desc}` : ''}`;
+
+  return {
+    type: guessType(`${titleLine} ${desc}`),
+    emoji,
+    title,
+    location: loc.value,
+    startAt: timing.startAt,
+    endAt: timing.endAt,
+    description: desc,
+    sections: [{ id: uid(), name: '報名表', slots }],
+  };
+}
+
+export function parseWhatsAppBoardgameBatch(
+  text: string,
+): Partial<EventRecord>[] {
+  const clean = text.replace(/\r/g, '');
+  const lines = clean.split('\n');
+  const T: number[] = [];
+  lines.forEach((l, i) => {
+    if (isTimingLine(l)) T.push(i);
+  });
+  if (T.length === 0) return [];
+
+  // Each event's title sits on the contiguous non-empty line(s) directly
+  // above its 🕢時間 line.
+  const titleStart = T.map((t) => {
+    let i = t - 1;
+    while (i >= 0 && lines[i].trim() === '') i--;
+    if (i < 0) return t;
+    while (i >= 0 && lines[i].trim() !== '') i--;
+    return i + 1;
+  });
+
+  const out: Partial<EventRecord>[] = [];
+  for (let k = 0; k < T.length; k++) {
+    const bs = titleStart[k];
+    const be = k + 1 < T.length ? titleStart[k + 1] - 1 : lines.length - 1;
+    const ev = parseBoardgameBlock(lines.slice(bs, be + 1));
+    if (ev && ev.startAt) out.push({ ...ev, id: uid() });
   }
   return out;
 }
