@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { C, FONT } from '../theme';
 import { useTypes } from './TypesProvider';
-import { formatTimeOnly, sameDay, WEEKDAYS } from '../lib/date';
+import { sameDay, WEEKDAYS } from '../lib/date';
 import type { EventRecord } from '../types';
 
 export function CalendarView({
@@ -150,6 +150,7 @@ export function CalendarView({
           border: `1px solid ${C.border}`,
           borderRadius: '6px',
           overflow: 'hidden',
+          boxShadow: '0 2px 10px rgba(15,23,41,0.06)',
         }}
       >
         <div className="grid grid-cols-7" style={{ background: C.navy }}>
@@ -183,7 +184,7 @@ export function CalendarView({
                 className="border-t border-r relative"
                 style={{
                   borderColor: C.borderSoft,
-                  minHeight: '76px',
+                  minHeight: '104px',
                   background: cell.otherMonth
                     ? C.bgSoft
                     : isToday
@@ -201,9 +202,7 @@ export function CalendarView({
                       color: cell.otherMonth
                         ? C.muted
                         : isWeekend
-                          ? cell.date.getDay() === 0
-                            ? C.red
-                            : C.orange
+                          ? C.orange
                           : C.ink,
                       fontWeight: isToday ? 800 : 500,
                     }}
@@ -211,8 +210,8 @@ export function CalendarView({
                     {cell.date.getDate()}
                   </span>
                 </div>
-                <div className="mt-1 space-y-0.5">
-                  {dayEvents.slice(0, 2).map((ev) => {
+                <div className="mt-1">
+                  {dayEvents.slice(0, 1).map((ev) => {
                     const cfg = cfgOf(ev.type);
                     const Icon = cfg.icon || Sparkles;
                     const glyph = ev.emoji || cfg.emoji || '';
@@ -220,33 +219,39 @@ export function CalendarView({
                       <button
                         key={ev.id}
                         onClick={() => onEventClick(ev.id)}
-                        className="w-full flex items-center gap-1 px-1 py-0.5 text-left transition-all hover:opacity-80"
-                        style={{ background: cfg.color, borderRadius: '2px' }}
+                        className="w-full flex flex-col items-center gap-1 px-0.5 py-0.5 transition-all hover:opacity-80"
                       >
                         {glyph ? (
-                          <span style={{ fontSize: '9px', lineHeight: 1 }}>
+                          <span style={{ fontSize: '17px', lineHeight: 1 }}>
                             {glyph}
                           </span>
                         ) : (
-                          <Icon size={9} color="white" strokeWidth={2.5} />
+                          <Icon
+                            size={17}
+                            color={cfg.color}
+                            strokeWidth={2.5}
+                          />
                         )}
                         <span
                           style={{
                             fontFamily: FONT.body,
-                            fontSize: '9px',
-                            color: 'white',
+                            fontSize: '10px',
+                            color: cfg.color,
                             fontWeight: 700,
-                            whiteSpace: 'nowrap',
+                            lineHeight: 1.15,
+                            textAlign: 'center',
+                            display: '-webkit-box',
+                            WebkitLineClamp: 2,
+                            WebkitBoxOrient: 'vertical',
                             overflow: 'hidden',
-                            textOverflow: 'ellipsis',
                           }}
                         >
-                          {formatTimeOnly(ev.startAt)}
+                          {cfg.label}
                         </span>
                       </button>
                     );
                   })}
-                  {dayEvents.length > 2 && (
+                  {dayEvents.length > 1 && (
                     <div
                       style={{
                         fontFamily: FONT.body,
@@ -254,9 +259,10 @@ export function CalendarView({
                         color: C.muted,
                         textAlign: 'center',
                         fontWeight: 600,
+                        marginTop: '2px',
                       }}
                     >
-                      +{dayEvents.length - 2}
+                      +{dayEvents.length - 1} 更多
                     </div>
                   )}
                 </div>
