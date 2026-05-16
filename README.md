@@ -28,6 +28,11 @@ Stack: Vite + React + TypeScript · Cloudflare Pages Functions · Cloudflare D1
 ## What works
 
 - Public event list + month calendar (9 event types, brand visuals)
+- List filters (admin + participant): multi-select category toggle
+  (讀書會 = 盲盒讀書會/靜靜品啡讀書會/English Book Club · 桌遊 = 盲盒
+  BROAD-GAME/特色桌遊 · 劇本殺 = 劇本殺/短推理劇本殺 · 全部 clears;
+  書友聚會 always shown), and a month pager with a 本月 indicator /
+  quick-jump (全部月份 to clear). Active filters are visually highlighted
 - Event detail with numbered slots, free-text claim ("Mason 唔食"), notes
 - **Atomic claim** — verified: 20 concurrent requests → exactly 1 winner, rest get 409
 - Anonymous identity (per-browser token) → un-claim your own slot / notes, no login
