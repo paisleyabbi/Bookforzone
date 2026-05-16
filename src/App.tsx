@@ -22,6 +22,8 @@ import { ChannelsPage } from './pages/ChannelsPage';
 import { LandingPage } from './pages/LandingPage';
 import { ChannelPage } from './pages/ChannelPage';
 import { MembersPage } from './pages/MembersPage';
+import { MembersAdminPage } from './pages/MembersAdminPage';
+import { AccessGate } from './components/AccessGate';
 
 function AdminGate({ children }: { children: React.ReactNode }) {
   const { token } = useParams();
@@ -84,8 +86,22 @@ export default function App() {
           <TypesProvider>
           <Routes>
             <Route path="/" element={<LandingPage />} />
-            <Route path="/c/:slug" element={<ChannelPage />} />
-            <Route path="/m/:token" element={<MembersPage />} />
+            <Route
+              path="/c/:slug"
+              element={
+                <AccessGate>
+                  <ChannelPage />
+                </AccessGate>
+              }
+            />
+            <Route
+              path="/m/:token"
+              element={
+                <AccessGate>
+                  <MembersPage />
+                </AccessGate>
+              }
+            />
             <Route path="/e/:id" element={<EventPage admin={false} />} />
 
             <Route
@@ -101,6 +117,14 @@ export default function App() {
               element={
                 <AdminGate>
                   <ChannelsPage />
+                </AdminGate>
+              }
+            />
+            <Route
+              path="/admin/:token/members"
+              element={
+                <AdminGate>
+                  <MembersAdminPage />
                 </AdminGate>
               }
             />

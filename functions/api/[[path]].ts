@@ -454,6 +454,25 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
       return json({ ok: !!tok && parts[1] === tok });
     }
 
+    // GET /api/access/:username — validate a member's unique username
+    if (!isAdminReq && parts[0] === 'access' && parts[1] && method === 'GET') {
+      const raw = await getSetting(env.DB, 'members');
+      let list: { username?: string }[] = [];
+      try {
+        const v = raw ? JSON.parse(raw) : [];
+        list = Array.isArray(v) ? v : [];
+      } catch {
+        list = [];
+      }
+      const u = decodeURIComponent(parts[1]).trim().toLowerCase();
+      const ok =
+        !!u &&
+        list.some(
+          (m) => String(m.username || '').trim().toLowerCase() === u,
+        );
+      return json({ ok });
+    }
+
     if (!isAdminReq && parts[0] === 'events') {
       // GET /api/events
       if (parts.length === 1 && method === 'GET') {
@@ -641,6 +660,44 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
             JSON.stringify(list.slice(0, 50)),
           );
           return json(list);
+        }
+      }
+
+      // GET/PUT /api/admin/members — member usernames (access list)
+      if (parts[1] === 'members') {
+        if (method === 'GET') {
+          const raw = await getSetting(env.DB, 'members');
+          let list: unknown = [];
+          try {
+            list = raw ? JSON.parse(raw) : [];
+          } catch {
+            list = [];
+          }
+          return json(Array.isArray(list) ? list : []);
+        }
+        if (method === 'PUT') {
+          const list = (body as { members?: unknown }).members;
+          if (!Array.isArray(list)) return err(400, '格式錯誤');
+          const seen = new Set<string>();
+          const clean = list
+            .map((m) => {
+              const o = (m || {}) as Record<string, unknown>;
+              return {
+                username: String(o.username || '').trim(),
+                phone: String(o.phone || '').trim(),
+                ig: String(o.ig || '').trim(),
+                note: String(o.note || '').trim(),
+              };
+            })
+            .filter((m) => {
+              const k = m.username.toLowerCase();
+              if (!m.username || seen.has(k)) return false;
+              seen.add(k);
+              return true;
+            })
+            .slice(0, 5000);
+          await setSetting(env.DB, 'members', JSON.stringify(clean));
+          return json(clean);
         }
       }
 

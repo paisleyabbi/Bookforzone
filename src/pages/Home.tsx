@@ -16,6 +16,7 @@ import {
   CheckSquare,
   Square,
   Trash2,
+  Users,
 } from 'lucide-react';
 import { C, FONT } from '../theme';
 import { api } from '../lib/api';
@@ -370,6 +371,20 @@ export function Home({ admin }: { admin: boolean }) {
                       }}
                     >
                       <Share2 size={13} /> 頻道
+                    </button>
+                    <button
+                      onClick={() => nav(`${base}/members`)}
+                      className="flex items-center gap-1 text-xs px-2.5 py-1.5 shrink-0 whitespace-nowrap"
+                      style={{
+                        color: C.navy,
+                        background: C.card,
+                        border: `1px solid ${C.navy}33`,
+                        borderRadius: '4px',
+                        fontFamily: FONT.body,
+                        fontWeight: 700,
+                      }}
+                    >
+                      <Users size={13} /> 會員
                     </button>
                     <button
                       onClick={() =>

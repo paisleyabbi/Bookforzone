@@ -37,6 +37,14 @@ Stack: Vite + React + TypeScript · Cloudflare Pages Functions · Cloudflare D1
   are members-only until the admin releases them — toggle in the editor's
   可見頻道 picker or one-tap on the admin event page. The 頻道 page also
   fine-tunes each channel's default types (pre-fills the picker by type)
+- **Member access gate**: all three landing pages require a unique username
+  the admin issued (one username works on all three; remembered per-browser
+  via `localStorage`). The admin **會員** page manages the access list — add
+  one (username + phone/IG/note), delete, multi-select bulk delete, or **bulk
+  import** by pasting a Google-Form/Sheets export (comma- or tab-separated,
+  header row auto-skipped, duplicate usernames de-duped case-insensitively).
+  Note: `/e/<id>` detail links stay open so the WhatsApp share workflow keeps
+  working — the gate covers the listing pages
 - Public event list + month calendar (9 event types, brand visuals)
 - List filters (admin + participant): multi-select category toggle
   (讀書會 = 盲盒讀書會/靜靜品啡讀書會/English Book Club · 桌遊 = 盲盒
@@ -107,6 +115,7 @@ Stack: Vite + React + TypeScript · Cloudflare Pages Functions · Cloudflare D1
 | `/admin/<organizer_token>/new` | new event |
 | `/admin/<organizer_token>/e/<id>` | organizer event view (one-tap channel release) |
 | `/admin/<organizer_token>/channels` | rotate the 會員專頁 link + per-channel default types |
+| `/admin/<organizer_token>/members` | member access list: add / delete / bulk import usernames |
 | `/admin/<organizer_token>/profiles` | saved presets + custom event types |
 | `/admin/<organizer_token>/batch` | batch event creation |
 

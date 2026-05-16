@@ -2,6 +2,7 @@ import type {
   ChannelConfig,
   CustomEventType,
   EventRecord,
+  Member,
   Profile,
 } from '../types';
 
@@ -46,6 +47,19 @@ export const api = {
 
   memberCheck: (token: string) =>
     req<{ ok: boolean }>(`/api/member/${encodeURIComponent(token)}`),
+
+  accessCheck: (username: string) =>
+    req<{ ok: boolean }>(`/api/access/${encodeURIComponent(username)}`),
+
+  getMembers: (organizerToken: string) =>
+    req<Member[]>('/api/admin/members', { organizerToken }),
+
+  saveMembers: (members: Member[], organizerToken: string) =>
+    req<Member[]>('/api/admin/members', {
+      method: 'PUT',
+      body: JSON.stringify({ members }),
+      organizerToken,
+    }),
 
   getMemberToken: (organizerToken: string) =>
     req<{ token: string }>('/api/admin/member-token', { organizerToken }),

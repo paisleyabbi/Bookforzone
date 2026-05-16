@@ -56,3 +56,10 @@ export type EventRecord = {
 };
 
 export type ChannelConfig = { reading: string[]; games: string[] };
+
+export type Member = {
+  username: string;
+  phone?: string;
+  ig?: string;
+  note?: string;
+};
