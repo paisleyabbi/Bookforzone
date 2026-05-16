@@ -637,6 +637,23 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
           await env.DB.batch(stmts);
           return json(await loadOne(env.DB, id), 201);
         }
+
+        // POST /api/admin/events/batch  — create many at once
+        if (parts[2] === 'batch' && method === 'POST') {
+          const list = (body as { events?: unknown }).events;
+          if (!Array.isArray(list)) return err(400, '格式錯誤');
+          if (list.length > 60) return err(400, '一次最多 60 個活動');
+          for (const ev of list) {
+            const { stmts } = eventInsertBatch(
+              env.DB,
+              ev as Json,
+              env.ORGANIZER_TOKEN,
+            );
+            await env.DB.batch(stmts);
+          }
+          return json({ created: list.length }, 201);
+        }
+
         const eid = parts[2];
         if (!eid) return err(404, 'not found');
 

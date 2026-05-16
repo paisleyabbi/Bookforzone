@@ -262,3 +262,39 @@ export function parseWhatsApp(text: string): Partial<EventRecord> {
         : [{ id: uid(), name: '報名表', slots: makeSlots(8) }],
   };
 }
+
+function isTimingLine(line: string): boolean {
+  const dm = line.match(DATE_RE);
+  if (!dm) return false;
+  if (/時間|日期/.test(line)) return true;
+  const rest = line.slice((dm.index || 0) + dm[0].length);
+  return /(\d{1,2})\s*[:：]\s*(\d{2})|\b\d{3,4}\b/.test(rest);
+}
+
+// Batch mode: one shared header (title / location / price) followed by
+// repeated 🕢時間 blocks. Split on the timing lines and reuse the single
+// parser per block so every event shares the header but gets its own
+// date + participant list.
+export function parseWhatsAppBatch(text: string): Partial<EventRecord>[] {
+  const clean = text.replace(/\r/g, '');
+  const lines = clean.split('\n');
+  const idxs: number[] = [];
+  lines.forEach((l, i) => {
+    if (isTimingLine(l)) idxs.push(i);
+  });
+
+  if (idxs.length <= 1) {
+    const one = parseWhatsApp(clean);
+    return one.startAt ? [{ ...one, id: uid() }] : [];
+  }
+
+  const header = lines.slice(0, idxs[0]).join('\n');
+  const out: Partial<EventRecord>[] = [];
+  for (let k = 0; k < idxs.length; k++) {
+    const end = k + 1 < idxs.length ? idxs[k + 1] : lines.length;
+    const block = lines.slice(idxs[k], end).join('\n');
+    const parsed = parseWhatsApp(`${header}\n${block}`);
+    if (parsed.startAt) out.push({ ...parsed, id: uid() });
+  }
+  return out;
+}

@@ -16,6 +16,7 @@ import { Home } from './pages/Home';
 import { EventPage } from './pages/EventPage';
 import { EditorPage } from './pages/EditorPage';
 import { ProfilesPage } from './pages/ProfilesPage';
+import { BatchPage } from './pages/BatchPage';
 
 function AdminGate({ children }: { children: React.ReactNode }) {
   const { token } = useParams();
@@ -92,6 +93,14 @@ export default function App() {
               element={
                 <AdminGate>
                   <ProfilesPage />
+                </AdminGate>
+              }
+            />
+            <Route
+              path="/admin/:token/batch"
+              element={
+                <AdminGate>
+                  <BatchPage />
                 </AdminGate>
               }
             />

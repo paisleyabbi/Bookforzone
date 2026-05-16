@@ -103,6 +103,16 @@ export const api = {
       organizerToken,
     }),
 
+  createEventsBatch: (
+    events: Partial<EventRecord>[],
+    organizerToken: string,
+  ) =>
+    req<{ created: number }>('/api/admin/events/batch', {
+      method: 'POST',
+      body: JSON.stringify({ events }),
+      organizerToken,
+    }),
+
   updateEvent: (ev: EventRecord, organizerToken: string) =>
     req<EventRecord>(`/api/admin/events/${ev.id}`, {
       method: 'PATCH',
