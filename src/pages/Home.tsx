@@ -261,7 +261,7 @@ export function Home({ admin }: { admin: boolean }) {
   );
   const calEvents = sorted.filter(typeOK);
   const visible = sorted.filter((e) => typeOK(e) && monthOK(e));
-  const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+  const [dayAgo] = useState(() => Date.now() - 24 * 60 * 60 * 1000);
   const isPast = (e: EventRecord) =>
     (new Date(e.startAt).getTime() || 0) < dayAgo;
   const upcoming = visible.filter((e) => !isPast(e));

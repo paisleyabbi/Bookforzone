@@ -27,13 +27,12 @@ import { AccessGate } from './components/AccessGate';
 
 function AdminGate({ children }: { children: React.ReactNode }) {
   const { token } = useParams();
-  const [state, setState] = useState<'checking' | 'ok' | 'bad'>('checking');
+  const [state, setState] = useState<'checking' | 'ok' | 'bad'>(() =>
+    token ? 'checking' : 'bad',
+  );
 
   useEffect(() => {
-    if (!token) {
-      setState('bad');
-      return;
-    }
+    if (!token) return;
     api
       .verifyAdmin(token)
       .then(() => {
