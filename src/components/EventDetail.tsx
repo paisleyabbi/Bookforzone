@@ -114,53 +114,55 @@ export function EventDetail({
   return (
     <div>
       {previewMode ? (
-        <div className="flex items-center justify-between mb-5 gap-2">
+        <div className="mb-5">
           <button
             onClick={onBack}
-            className="flex items-center gap-1.5 text-sm py-1"
+            className="flex items-center gap-1.5 text-sm py-1 mb-3"
             style={{ color: C.navy, fontFamily: FONT.body, fontWeight: 700 }}
           >
             <ArrowLeft size={16} /> 返回編輯
           </button>
-          <span
-            className="text-xs px-2 py-1"
-            style={{
-              background: C.yellow,
-              color: C.ink,
-              borderRadius: '3px',
-              fontFamily: FONT.body,
-              fontWeight: 800,
-            }}
-          >
-            預覽 — 未發佈
-          </span>
-          <button
-            onClick={onPublish}
-            className="flex items-center gap-1 text-sm px-4 py-1.5"
-            style={{
-              background: C.navy,
-              color: 'white',
-              fontFamily: FONT.body,
-              fontWeight: 700,
-              borderRadius: '4px',
-            }}
-          >
-            <Check size={14} /> 確認發佈
-          </button>
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className="text-xs px-2 py-1 whitespace-nowrap"
+              style={{
+                background: C.yellow,
+                color: C.ink,
+                borderRadius: '3px',
+                fontFamily: FONT.body,
+                fontWeight: 800,
+              }}
+            >
+              預覽 — 未發佈
+            </span>
+            <button
+              onClick={onPublish}
+              className="flex items-center gap-1 text-sm px-4 py-2 whitespace-nowrap"
+              style={{
+                background: C.navy,
+                color: 'white',
+                fontFamily: FONT.body,
+                fontWeight: 700,
+                borderRadius: '4px',
+              }}
+            >
+              <Check size={14} /> 確認發佈
+            </button>
+          </div>
         </div>
       ) : (
-        <div className="flex items-center justify-between mb-5 gap-2 flex-wrap">
+        <div className="mb-5">
           <button
             onClick={onBack}
-            className="flex items-center gap-1.5 text-sm py-1"
+            className="flex items-center gap-1.5 text-sm py-1 mb-3"
             style={{ color: C.navy, fontFamily: FONT.body, fontWeight: 700 }}
           >
             <ArrowLeft size={16} /> 返回
           </button>
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex flex-wrap gap-2">
             <button
               onClick={copyLink}
-              className="flex items-center gap-1 text-sm px-3 py-1.5"
+              className="flex items-center gap-1 text-sm px-3 py-2 shrink-0 whitespace-nowrap"
               style={{
                 color: copied ? C.green : C.navy,
                 fontFamily: FONT.body,
@@ -176,7 +178,7 @@ export function EventDetail({
             </button>
             <button
               onClick={copyWhatsApp}
-              className="flex items-center gap-1 text-sm px-3 py-1.5"
+              className="flex items-center gap-1 text-sm px-3 py-2 shrink-0 whitespace-nowrap"
               style={{
                 color: copiedWa ? C.green : C.navy,
                 fontFamily: FONT.body,
@@ -194,7 +196,7 @@ export function EventDetail({
               <>
                 <button
                   onClick={onEdit}
-                  className="flex items-center gap-1 text-sm px-3 py-1.5"
+                  className="flex items-center gap-1 text-sm px-3 py-2 shrink-0 whitespace-nowrap"
                   style={{
                     color: C.navy,
                     fontFamily: FONT.body,
@@ -208,7 +210,7 @@ export function EventDetail({
                 </button>
                 <button
                   onClick={confirmDelete}
-                  className="flex items-center gap-1 text-sm px-3 py-1.5"
+                  className="flex items-center gap-1 text-sm px-3 py-2 shrink-0 whitespace-nowrap"
                   style={{
                     color: C.red,
                     fontFamily: FONT.body,

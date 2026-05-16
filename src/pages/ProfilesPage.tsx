@@ -117,15 +117,16 @@ export function ProfilesPage() {
     <div className="min-h-screen" style={{ background: C.bg }}>
       <Header adminToken={token} />
       <main className="max-w-2xl mx-auto px-4 py-5">
-        <div className="flex items-center justify-between mb-5">
+        <div className="flex items-center justify-between mb-5 gap-2">
           <button
             onClick={() => nav(`/admin/${token}`)}
-            className="flex items-center gap-1.5 text-sm py-1"
+            className="flex items-center gap-1.5 text-sm py-1 shrink-0 whitespace-nowrap"
             style={{ color: C.navy, fontFamily: FONT.body, fontWeight: 700 }}
           >
             <ArrowLeft size={16} /> 返回
           </button>
           <h2
+            className="whitespace-nowrap"
             style={{
               fontFamily: FONT.body,
               color: C.ink,
@@ -137,7 +138,7 @@ export function ProfilesPage() {
           </h2>
           <button
             onClick={() => setForm(blank())}
-            className="flex items-center gap-1 text-xs px-2.5 py-1.5"
+            className="flex items-center gap-1 text-xs px-2.5 py-1.5 shrink-0 whitespace-nowrap"
             style={{
               background: C.navy,
               color: 'white',

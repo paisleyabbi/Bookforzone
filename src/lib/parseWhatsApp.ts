@@ -232,13 +232,24 @@ export function parseWhatsApp(text: string): Partial<EventRecord> {
   const loc = parseLocation(lines);
   const timing = parseTiming(lines);
   const { sections, dropIdx } = parseSections(lines);
+  const type = guessType(clean);
 
   if (title.lineIdx >= 0) dropIdx.add(title.lineIdx);
   if (loc.lineIdx >= 0) dropIdx.add(loc.lineIdx);
   if (timing.lineIdx >= 0) dropIdx.add(timing.lineIdx);
 
+  // 盲盒讀書會: the first block is the 分享位 by convention. Only override a
+  // generic default name (not an explicit divider-derived name).
+  if (
+    type === 'bookclub' &&
+    sections[0] &&
+    /^報名表(\s*\d+)?$/.test(sections[0].name.trim())
+  ) {
+    sections[0].name = '分享位';
+  }
+
   return {
-    type: guessType(clean),
+    type,
     emoji: firstEmoji(clean),
     title: title.value,
     location: loc.value,

@@ -166,12 +166,13 @@ export function EventEditor({
       <div className="flex items-center justify-between mb-5 gap-2">
         <button
           onClick={onCancel}
-          className="flex items-center gap-1.5 text-sm py-1"
+          className="flex items-center gap-1.5 text-sm py-1 shrink-0 whitespace-nowrap"
           style={{ color: C.navy, fontFamily: FONT.body, fontWeight: 700 }}
         >
           <ArrowLeft size={16} /> 取消
         </button>
         <h2
+          className="whitespace-nowrap"
           style={{
             fontFamily: FONT.body,
             color: C.ink,
@@ -183,7 +184,7 @@ export function EventEditor({
         </h2>
         <button
           onClick={handlePreview}
-          className="px-4 py-1.5 text-sm flex items-center gap-1.5"
+          className="px-4 py-2 text-sm flex items-center gap-1.5 shrink-0 whitespace-nowrap"
           style={{
             background: C.navy,
             color: 'white',

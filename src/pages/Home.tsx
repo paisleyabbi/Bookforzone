@@ -111,7 +111,7 @@ export function Home({ admin }: { admin: boolean }) {
           </div>
         ) : (
           <>
-            <div className="flex items-center justify-between mb-4 gap-2">
+            <div className="flex flex-wrap items-center justify-between mb-4 gap-2">
               <h2
                 style={{
                   fontFamily: FONT.body,
@@ -123,7 +123,7 @@ export function Home({ admin }: { admin: boolean }) {
               >
                 活動<YellowHighlight>表</YellowHighlight>
               </h2>
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 <div
                   className="flex"
                   style={{
@@ -165,7 +165,7 @@ export function Home({ admin }: { admin: boolean }) {
                   <>
                     <button
                       onClick={() => nav(`${base}/profiles`)}
-                      className="flex items-center gap-1 text-xs px-2.5 py-1.5"
+                      className="flex items-center gap-1 text-xs px-2.5 py-1.5 shrink-0 whitespace-nowrap"
                       style={{
                         color: C.navy,
                         background: C.card,
@@ -179,7 +179,7 @@ export function Home({ admin }: { admin: boolean }) {
                     </button>
                     <button
                       onClick={() => nav(`${base}/new`)}
-                      className="flex items-center gap-1 text-xs px-2.5 py-1.5"
+                      className="flex items-center gap-1 text-xs px-2.5 py-1.5 shrink-0 whitespace-nowrap"
                       style={{
                         background: C.navy,
                         color: 'white',
