@@ -13,10 +13,15 @@ import {
   Filter,
   ChevronLeft,
   ChevronRight,
+  CheckSquare,
+  Square,
+  Trash2,
 } from 'lucide-react';
 import { C, FONT } from '../theme';
 import { api } from '../lib/api';
+import { CHANNELS } from '../lib/channels';
 import { useToast } from '../components/Toast';
+import { useModal } from '../components/Modal';
 import { Header } from '../components/Header';
 import { YellowHighlight } from '../components/common';
 import { EventCard } from '../components/EventCard';
@@ -39,6 +44,10 @@ export function Home({ admin }: { admin: boolean }) {
   const { token } = useParams();
   const nav = useNavigate();
   const toast = useToast();
+  const modal = useModal();
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [events, setEvents] = useState<EventRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [listMode, setListMode] = useState<'list' | 'calendar'>('list');
@@ -104,6 +113,106 @@ export function Home({ admin }: { admin: boolean }) {
 
   const base = admin ? `/admin/${token}` : '';
   const openEvent = (id: string) => nav(`${base}/e/${id}`);
+
+  const toggleSel = (id: string) =>
+    setSelected((prev) => {
+      const n = new Set(prev);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const exitSelect = () => {
+    setSelectMode(false);
+    setSelected(new Set());
+  };
+  const cardClick = (id: string) =>
+    selectMode ? toggleSel(id) : openEvent(id);
+
+  const bulkChannels = async (
+    mut: (cur: string[]) => string[],
+    label: string,
+  ) => {
+    if (!token || selected.size === 0) return;
+    setBulkBusy(true);
+    try {
+      const targets = events.filter((e) => selected.has(e.id));
+      await Promise.all(
+        targets.map((e) =>
+          api.setEventChannels(e.id, mut(e.channels || []), token),
+        ),
+      );
+      setEvents(await api.listEvents());
+      toast(`已更新 ${targets.length} 個活動：${label}`);
+      exitSelect();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '更新失敗', 'error');
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+  const bulkDelete = async () => {
+    if (!token || selected.size === 0) return;
+    const ok = await modal({
+      title: `刪除 ${selected.size} 個活動？`,
+      lines: ['此動作無法復原，所有報名資料會一併刪除。'],
+      confirmText: '刪除',
+      danger: true,
+    });
+    if (!ok) return;
+    setBulkBusy(true);
+    try {
+      const ids = [...selected];
+      await Promise.all(ids.map((id) => api.deleteEvent(id, token)));
+      setEvents(await api.listEvents());
+      toast(`已刪除 ${ids.length} 個活動`);
+      exitSelect();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '刪除失敗', 'error');
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+  const addChannel = (slug: string) => (cur: string[]) =>
+    cur.includes(slug) ? cur : [...cur, slug];
+
+  const renderCard = (ev: EventRecord) => {
+    const sel = selected.has(ev.id);
+    return (
+      <div
+        key={ev.id}
+        className="relative"
+        style={{
+          borderRadius: '6px',
+          outline:
+            selectMode && sel ? `2px solid ${C.navy}` : '2px solid transparent',
+        }}
+      >
+        {selectMode && (
+          <span
+            className="absolute z-10 flex items-center justify-center"
+            style={{
+              top: '8px',
+              left: '8px',
+              width: '22px',
+              height: '22px',
+              borderRadius: '4px',
+              background: sel ? C.navy : C.card,
+              border: `1px solid ${sel ? C.navy : C.border}`,
+              color: 'white',
+              pointerEvents: 'none',
+            }}
+          >
+            {sel ? <CheckSquare size={14} /> : <Square size={14} />}
+          </span>
+        )}
+        <EventCard
+          ev={ev}
+          onOpen={() => cardClick(ev.id)}
+          showChannels={admin}
+        />
+      </div>
+    );
+  };
 
   const [cats, setCats] = useState<Set<Cat>>(new Set());
   const [listMonth, setListMonth] = useState<Date | null>(null);
@@ -263,6 +372,23 @@ export function Home({ admin }: { admin: boolean }) {
                       <Share2 size={13} /> 頻道
                     </button>
                     <button
+                      onClick={() =>
+                        selectMode ? exitSelect() : setSelectMode(true)
+                      }
+                      className="flex items-center gap-1 text-xs px-2.5 py-1.5 shrink-0 whitespace-nowrap"
+                      style={{
+                        color: selectMode ? 'white' : C.navy,
+                        background: selectMode ? C.navy : C.card,
+                        border: `1px solid ${C.navy}33`,
+                        borderRadius: '4px',
+                        fontFamily: FONT.body,
+                        fontWeight: 700,
+                      }}
+                    >
+                      <CheckSquare size={13} />{' '}
+                      {selectMode ? '完成' : '選取'}
+                    </button>
+                    <button
                       onClick={() => nav(`${base}/new`)}
                       className="flex items-center gap-1 text-xs px-2.5 py-1.5 shrink-0 whitespace-nowrap"
                       style={{
@@ -413,6 +539,100 @@ export function Home({ admin }: { admin: boolean }) {
               )}
             </div>
 
+            {selectMode && (
+              <div
+                className="sticky top-2 z-20 mb-3 p-2.5 flex flex-wrap items-center gap-1.5"
+                style={{
+                  background: C.card,
+                  border: `1px solid ${C.navy}33`,
+                  borderRadius: '6px',
+                  boxShadow: '0 4px 14px rgba(15,23,41,0.12)',
+                }}
+              >
+                <span
+                  className="text-xs px-1 whitespace-nowrap"
+                  style={{
+                    color: C.ink,
+                    fontFamily: FONT.body,
+                    fontWeight: 800,
+                  }}
+                >
+                  已選 {selected.size}
+                </span>
+                <button
+                  onClick={() =>
+                    setSelected(new Set(visible.map((e) => e.id)))
+                  }
+                  className="text-xs px-2 py-1 whitespace-nowrap"
+                  style={{
+                    color: C.navy,
+                    background: C.card,
+                    border: `1px solid ${C.border}`,
+                    borderRadius: '999px',
+                    fontFamily: FONT.body,
+                    fontWeight: 700,
+                  }}
+                >
+                  全選
+                </button>
+                <div className="flex-1" />
+                {CHANNELS.map((ch) => (
+                  <button
+                    key={ch.slug}
+                    disabled={bulkBusy || selected.size === 0}
+                    onClick={() =>
+                      bulkChannels(
+                        addChannel(ch.slug),
+                        `發佈到${ch.name}`,
+                      )
+                    }
+                    className="text-xs px-2.5 py-1.5 whitespace-nowrap"
+                    style={{
+                      color: 'white',
+                      background: C.navy,
+                      borderRadius: '4px',
+                      fontFamily: FONT.body,
+                      fontWeight: 700,
+                      opacity: bulkBusy || selected.size === 0 ? 0.5 : 1,
+                    }}
+                  >
+                    發佈→{ch.name}
+                  </button>
+                ))}
+                <button
+                  disabled={bulkBusy || selected.size === 0}
+                  onClick={() => bulkChannels(() => [], '收回（僅會員）')}
+                  className="text-xs px-2.5 py-1.5 whitespace-nowrap"
+                  style={{
+                    color: C.navy,
+                    background: C.card,
+                    border: `1px solid ${C.navy}33`,
+                    borderRadius: '4px',
+                    fontFamily: FONT.body,
+                    fontWeight: 700,
+                    opacity: bulkBusy || selected.size === 0 ? 0.5 : 1,
+                  }}
+                >
+                  收回（僅會員）
+                </button>
+                <button
+                  disabled={bulkBusy || selected.size === 0}
+                  onClick={bulkDelete}
+                  className="flex items-center gap-1 text-xs px-2.5 py-1.5 whitespace-nowrap"
+                  style={{
+                    color: 'white',
+                    background: C.red,
+                    borderRadius: '4px',
+                    fontFamily: FONT.body,
+                    fontWeight: 700,
+                    opacity: bulkBusy || selected.size === 0 ? 0.5 : 1,
+                  }}
+                >
+                  <Trash2 size={12} /> 刪除
+                </button>
+              </div>
+            )}
+
             {listMode === 'calendar' ? (
               <CalendarView
                 events={calEvents}
@@ -448,13 +668,7 @@ export function Home({ admin }: { admin: boolean }) {
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {upcoming.map((ev) => (
-                      <EventCard
-                        key={ev.id}
-                        ev={ev}
-                        onOpen={() => openEvent(ev.id)}
-                      />
-                    ))}
+                    {upcoming.map((ev) => renderCard(ev))}
                   </div>
                 )}
 
@@ -473,15 +687,10 @@ export function Home({ admin }: { admin: boolean }) {
                       過往活動
                     </h2>
                     <div className="space-y-3 opacity-60">
-                      {(listMonth ? [...past].reverse() : past.slice(-3).reverse()).map(
-                        (ev) => (
-                          <EventCard
-                            key={ev.id}
-                            ev={ev}
-                            onOpen={() => openEvent(ev.id)}
-                          />
-                        ),
-                      )}
+                      {(listMonth
+                        ? [...past].reverse()
+                        : past.slice(-3).reverse()
+                      ).map((ev) => renderCard(ev))}
                     </div>
                   </>
                 )}

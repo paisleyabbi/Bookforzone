@@ -343,6 +343,69 @@ export function EventEditor({
         </div>
 
         <div>
+          <label style={labelStyle}>可見頻道</label>
+          <p
+            className="text-xs mt-1 mb-2"
+            style={{ color: C.muted, fontFamily: FONT.body }}
+          >
+            會員專頁永遠睇到。下面揀邊個公開頻道睇到（預設只限會員，稍後可發佈）。
+          </p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              className="px-2.5 py-1 text-xs whitespace-nowrap"
+              style={{
+                background: C.navy,
+                color: 'white',
+                borderRadius: '999px',
+                fontFamily: FONT.body,
+                fontWeight: 700,
+              }}
+            >
+              會員專頁 ✓
+            </span>
+            {CHANNELS.map((ch) => {
+              const on = channels.includes(ch.slug);
+              return (
+                <button
+                  key={ch.slug}
+                  onClick={() => toggleChannel(ch.slug)}
+                  className="px-2.5 py-1 text-xs shrink-0 whitespace-nowrap"
+                  style={{
+                    background: on ? C.navy : C.card,
+                    color: on ? 'white' : C.inkSoft,
+                    border: `1px solid ${on ? C.navy : C.border}`,
+                    borderRadius: '999px',
+                    fontFamily: FONT.body,
+                    fontWeight: 700,
+                  }}
+                >
+                  {ch.name} {on ? '✓' : ''}
+                </button>
+              );
+            })}
+            {suggested.length > 0 && (
+              <button
+                onClick={applySuggested}
+                className="px-2.5 py-1 text-xs shrink-0 whitespace-nowrap"
+                style={{
+                  color: C.navy,
+                  background: C.card,
+                  border: `1px solid ${C.navy}33`,
+                  borderRadius: '999px',
+                  fontFamily: FONT.body,
+                  fontWeight: 700,
+                }}
+              >
+                依類型建議：
+                {suggested
+                  .map((s) => CHANNELS.find((c) => c.slug === s)?.name)
+                  .join('、')}
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div>
           <label style={labelStyle}>活動類型</label>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {typeKeys.map((k) => {
@@ -480,71 +543,6 @@ export function EventEditor({
           sections={draft.sections}
           onChange={(sections) => setDraft((d) => ({ ...d, sections }))}
         />
-
-        <div>
-          <label style={labelStyle}>可見頻道</label>
-          <p
-            className="text-xs mt-1 mb-2"
-            style={{ color: C.muted, fontFamily: FONT.body }}
-          >
-            會員專頁永遠睇到。下面揀邊個公開頻道睇到（預設只限會員，稍後可發佈）。
-          </p>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span
-              className="px-2.5 py-1 text-xs whitespace-nowrap"
-              style={{
-                background: C.navy,
-                color: 'white',
-                borderRadius: '999px',
-                fontFamily: FONT.body,
-                fontWeight: 700,
-              }}
-            >
-              會員專頁 ✓
-            </span>
-            {CHANNELS.map((ch) => {
-              const on = channels.includes(ch.slug);
-              return (
-                <button
-                  key={ch.slug}
-                  onClick={() => toggleChannel(ch.slug)}
-                  className="px-2.5 py-1 text-xs shrink-0 whitespace-nowrap"
-                  style={{
-                    background: on ? C.navy : C.card,
-                    color: on ? 'white' : C.inkSoft,
-                    border: `1px solid ${on ? C.navy : C.border}`,
-                    borderRadius: '999px',
-                    fontFamily: FONT.body,
-                    fontWeight: 700,
-                  }}
-                >
-                  {ch.name} {on ? '✓' : ''}
-                </button>
-              );
-            })}
-            {suggested.length > 0 && (
-              <button
-                onClick={applySuggested}
-                className="px-2.5 py-1 text-xs shrink-0 whitespace-nowrap"
-                style={{
-                  color: C.navy,
-                  background: C.card,
-                  border: `1px solid ${C.navy}33`,
-                  borderRadius: '999px',
-                  fontFamily: FONT.body,
-                  fontWeight: 700,
-                }}
-              >
-                依類型建議：
-                {suggested
-                  .map(
-                    (s) => CHANNELS.find((c) => c.slug === s)?.name,
-                  )
-                  .join('、')}
-              </button>
-            )}
-          </div>
-        </div>
       </div>
     </div>
   );

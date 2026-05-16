@@ -7,14 +7,17 @@ import {
 } from '../lib/events';
 import { formatShortDate, formatTimeOnly, WEEKDAYS } from '../lib/date';
 import { TypeBadge } from './common';
+import { CHANNELS } from '../lib/channels';
 import type { EventRecord } from '../types';
 
 export function EventCard({
   ev,
   onOpen,
+  showChannels = false,
 }: {
   ev: EventRecord;
   onOpen: () => void;
+  showChannels?: boolean;
 }) {
   const filled = totalFillCount(ev);
   const total = totalCapacity(ev);
@@ -86,6 +89,40 @@ export function EventCard({
             >
               {cfg.label}
             </span>
+            {showChannels &&
+              (ev.channels && ev.channels.length > 0 ? (
+                CHANNELS.filter((c) =>
+                  (ev.channels || []).includes(c.slug),
+                ).map((c) => (
+                  <span
+                    key={c.slug}
+                    className="text-xs px-1.5 py-0.5"
+                    style={{
+                      background: `${C.navy}14`,
+                      color: C.navy,
+                      borderRadius: '3px',
+                      fontFamily: FONT.body,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {c.name}
+                  </span>
+                ))
+              ) : (
+                <span
+                  className="text-xs px-1.5 py-0.5"
+                  style={{
+                    background: C.bgSoft,
+                    color: C.muted,
+                    border: `1px solid ${C.border}`,
+                    borderRadius: '3px',
+                    fontFamily: FONT.body,
+                    fontWeight: 700,
+                  }}
+                >
+                  僅會員
+                </span>
+              ))}
             <div className="flex-1" />
             {isFull && (
               <span
