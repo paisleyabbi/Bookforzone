@@ -454,6 +454,13 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
       return json({ ok: !!tok && parts[1] === tok });
     }
 
+    // GET /api/access-config — whether the member-login gate is enforced
+    if (!isAdminReq && parts[0] === 'access-config' && method === 'GET') {
+      return json({
+        enabled: (await getSetting(env.DB, 'access_gate_enabled')) === '1',
+      });
+    }
+
     // GET /api/access/:username — validate a member's unique username
     if (!isAdminReq && parts[0] === 'access' && parts[1] && method === 'GET') {
       const raw = await getSetting(env.DB, 'members');
@@ -734,6 +741,21 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
           const t = String((body as { token?: string }).token || '').trim();
           await setSetting(env.DB, 'member_token', t);
           return json({ token: t });
+        }
+      }
+
+      // GET/PUT /api/admin/access-gate — master switch for the member login
+      if (parts[1] === 'access-gate') {
+        if (method === 'GET') {
+          return json({
+            enabled:
+              (await getSetting(env.DB, 'access_gate_enabled')) === '1',
+          });
+        }
+        if (method === 'PUT') {
+          const on = (body as { enabled?: unknown }).enabled === true;
+          await setSetting(env.DB, 'access_gate_enabled', on ? '1' : '');
+          return json({ enabled: on });
         }
       }
 

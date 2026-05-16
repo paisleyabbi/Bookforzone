@@ -51,15 +51,45 @@ export function MembersAdminPage() {
   });
   const [bulk, setBulk] = useState('');
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [gateOn, setGateOn] = useState(false);
+  const [gateBusy, setGateBusy] = useState(false);
 
   useEffect(() => {
     if (!token) return;
-    api
-      .getMembers(token)
-      .then(setMembers)
+    Promise.all([api.getMembers(token), api.getAccessGate(token)])
+      .then(([m, g]) => {
+        setMembers(m);
+        setGateOn(g.enabled);
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [token]);
+
+  const toggleGate = async () => {
+    if (!token || gateBusy) return;
+    const next = !gateOn;
+    if (next) {
+      const ok = await modal({
+        title: '開啟會員登入保護？',
+        lines: [
+          '開啟後，三個頁面（書識圈／玩得書識／會員專頁）嘅訪客',
+          '都要先輸入已登記用戶名先可以進入。',
+        ],
+        confirmText: '開啟',
+      });
+      if (!ok) return;
+    }
+    setGateBusy(true);
+    try {
+      const r = await api.setAccessGate(next, token);
+      setGateOn(r.enabled);
+      toast(r.enabled ? '已開啟會員登入保護' : '已關閉會員登入保護');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '更新失敗', 'error');
+    } finally {
+      setGateBusy(false);
+    }
+  };
 
   const persist = async (next: Member[], msg: string) => {
     if (!token) return;
@@ -201,6 +231,45 @@ export function MembersAdminPage() {
           </div>
         ) : (
           <div className="space-y-5">
+            <div style={card}>
+              <div style={labelStyle}>會員登入保護（總開關）</div>
+              <p
+                className="text-xs mt-1 mb-3"
+                style={{ color: C.muted, fontFamily: FONT.body }}
+              >
+                關閉：書識圈／玩得書識／會員專頁任何人都可以直接進入（建議初期使用）。
+                開啟：訪客要先輸入已登記用戶名先可以進入（如遇滋擾時先開啟）。
+              </p>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={toggleGate}
+                  disabled={gateBusy}
+                  className="px-4 py-2 text-sm shrink-0 whitespace-nowrap"
+                  style={{
+                    background: gateOn ? C.green : C.card,
+                    color: gateOn ? 'white' : C.inkSoft,
+                    border: `1px solid ${gateOn ? C.green : C.border}`,
+                    borderRadius: '999px',
+                    fontFamily: FONT.body,
+                    fontWeight: 700,
+                    opacity: gateBusy ? 0.5 : 1,
+                  }}
+                >
+                  {gateOn ? '保護中：開啟' : '保護：關閉'}
+                </button>
+                <span
+                  className="text-sm"
+                  style={{
+                    color: gateOn ? C.green : C.muted,
+                    fontFamily: FONT.body,
+                    fontWeight: 700,
+                  }}
+                >
+                  目前：{gateOn ? '開啟' : '關閉'}
+                </span>
+              </div>
+            </div>
+
             <div style={card}>
               <div style={labelStyle}>新增單一用戶名</div>
               <div className="grid grid-cols-2 gap-2 mt-2">

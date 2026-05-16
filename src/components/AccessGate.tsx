@@ -15,31 +15,54 @@ const getStoredMember = () => {
 };
 
 export function AccessGate({ children }: { children: React.ReactNode }) {
-  const [phase, setPhase] = useState<'checking' | 'need' | 'ok'>(() =>
-    getStoredMember() ? 'checking' : 'need',
-  );
+  const [phase, setPhase] = useState<'checking' | 'need' | 'ok'>('checking');
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const stored = getStoredMember();
-    if (!stored) return;
+    let alive = true;
     api
-      .accessCheck(stored)
-      .then((r) => {
-        if (r.ok) {
+      .getAccessConfig()
+      .then((cfg) => {
+        if (!alive) return;
+        // Master switch off → the gate is not enforced; app is open.
+        if (!cfg.enabled) {
           setPhase('ok');
-        } else {
-          try {
-            localStorage.removeItem(KEY);
-          } catch {
-            /* ignore */
-          }
-          setPhase('need');
+          return;
         }
+        const stored = getStoredMember();
+        if (!stored) {
+          setPhase('need');
+          return;
+        }
+        return api
+          .accessCheck(stored)
+          .then((r) => {
+            if (!alive) return;
+            if (r.ok) {
+              setPhase('ok');
+            } else {
+              try {
+                localStorage.removeItem(KEY);
+              } catch {
+                /* ignore */
+              }
+              setPhase('need');
+            }
+          })
+          .catch(() => {
+            if (alive) setPhase('need');
+          });
       })
-      .catch(() => setPhase('need'));
+      .catch(() => {
+        // Fail open: a transient config error must not lock everyone out
+        // of an otherwise-public app (the gate is rudimentary by design).
+        if (alive) setPhase('ok');
+      });
+    return () => {
+      alive = false;
+    };
   }, []);
 
   const submit = async (e: React.FormEvent) => {

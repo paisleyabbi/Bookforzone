@@ -51,6 +51,19 @@ export const api = {
   accessCheck: (username: string) =>
     req<{ ok: boolean }>(`/api/access/${encodeURIComponent(username)}`),
 
+  getAccessConfig: () =>
+    req<{ enabled: boolean }>('/api/access-config'),
+
+  getAccessGate: (organizerToken: string) =>
+    req<{ enabled: boolean }>('/api/admin/access-gate', { organizerToken }),
+
+  setAccessGate: (enabled: boolean, organizerToken: string) =>
+    req<{ enabled: boolean }>('/api/admin/access-gate', {
+      method: 'PUT',
+      body: JSON.stringify({ enabled }),
+      organizerToken,
+    }),
+
   getMembers: (organizerToken: string) =>
     req<Member[]>('/api/admin/members', { organizerToken }),
 
