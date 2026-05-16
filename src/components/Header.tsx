@@ -16,18 +16,24 @@ export function Header({ adminToken }: { adminToken?: string }) {
           className="flex items-center gap-2"
         >
           <div
-            className="flex items-center justify-center"
+            className="flex items-center justify-center shrink-0"
             style={{
               width: '34px',
               height: '34px',
-              background: C.yellow,
-              color: C.navy,
+              background: '#FFFFFF',
               borderRadius: '4px',
-              fontFamily: FONT.number,
-              fontSize: '18px',
+              overflow: 'hidden',
             }}
           >
-            書
+            <img
+              src="/bookfort-zone-logo.png"
+              alt="Bookfort Zone"
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'contain',
+              }}
+            />
           </div>
           <div className="text-left leading-tight">
             <div
