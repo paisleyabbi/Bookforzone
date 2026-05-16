@@ -48,6 +48,12 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
+  subscribe: (id: string, body: { contact: string }) =>
+    req<EventRecord>(`/api/events/${id}/subscribe`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
   addNote: (id: string, body: { claimerToken: string; text: string }) =>
     req<EventRecord>(`/api/events/${id}/notes`, {
       method: 'POST',
@@ -67,6 +73,16 @@ export const api = {
   seedDemo: (organizerToken: string) =>
     req<EventRecord[]>('/api/admin/seed', {
       method: 'POST',
+      organizerToken,
+    }),
+
+  getSettings: (organizerToken: string) =>
+    req<{ webhookUrl: string }>('/api/admin/settings', { organizerToken }),
+
+  setSettings: (webhookUrl: string, organizerToken: string) =>
+    req<{ webhookUrl: string }>('/api/admin/settings', {
+      method: 'PUT',
+      body: JSON.stringify({ webhookUrl }),
       organizerToken,
     }),
 

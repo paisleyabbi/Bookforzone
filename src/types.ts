@@ -32,6 +32,7 @@ export type Note = {
 export type EventRecord = {
   id: string;
   type: EventType;
+  emoji?: string;
   title: string;
   startAt: string;
   endAt: string;
@@ -39,5 +40,6 @@ export type EventRecord = {
   description: string;
   sections: Section[];
   notes: Note[];
+  subscriberCount?: number;
   createdAt: string;
 };

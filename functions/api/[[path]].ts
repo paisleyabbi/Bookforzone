@@ -36,6 +36,62 @@ const err = (status: number, message: string) => json({ error: message }, status
 
 const uid = () => crypto.randomUUID().replace(/-/g, '');
 
+// ---------- settings + notifications ----------
+async function getSetting(db: D1Database, key: string): Promise<string> {
+  const row = await db
+    .prepare(`SELECT value FROM settings WHERE key = ?`)
+    .bind(key)
+    .first<{ value: string | null }>();
+  return (row && row.value) || '';
+}
+async function setSetting(db: D1Database, key: string, value: string) {
+  await db
+    .prepare(
+      `INSERT INTO settings (key, value) VALUES (?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    )
+    .bind(key, value)
+    .run();
+}
+
+// Fire-and-forget POST to the organizer-configured webhook. Failures are
+// swallowed so a bad/missing webhook never breaks a sign-up.
+async function notifyWebhook(db: D1Database, payload: Json): Promise<void> {
+  try {
+    const url = await getSetting(db, 'webhook_url');
+    if (!url || !/^https?:\/\//i.test(url)) return;
+    await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...payload, sentAt: new Date().toISOString() }),
+    });
+  } catch {
+    /* never let notification failure affect the request */
+  }
+}
+
+// Total filled / total capacity across all sections of one event.
+async function eventFill(
+  db: D1Database,
+  eventId: string,
+): Promise<{ filled: number; capacity: number }> {
+  const row = await db
+    .prepare(
+      `SELECT
+         COUNT(s.id) AS capacity,
+         SUM(CASE WHEN s.claimed_by IS NOT NULL THEN 1 ELSE 0 END) AS filled
+       FROM slots s
+       JOIN sections sec ON sec.id = s.section_id
+       WHERE sec.event_id = ?`,
+    )
+    .bind(eventId)
+    .first<{ capacity: number; filled: number | null }>();
+  return {
+    filled: (row && row.filled) || 0,
+    capacity: (row && row.capacity) || 0,
+  };
+}
+
 // ---------- demo sample data (relative dates) ----------
 function nextWeekday(targetDay: number, hour: number, minute: number) {
   const now = new Date();
@@ -59,6 +115,7 @@ function sampleEvents() {
     {
       id: uid(),
       type: 'bookclub',
+      emoji: '📚',
       title: '盲盒讀書會',
       startAt: fri,
       endAt: withTime(fri, 21, 30),
@@ -93,6 +150,7 @@ function sampleEvents() {
     {
       id: uid(),
       type: 'broadgame',
+      emoji: '🎲',
       title: '盲盒桌遊',
       startAt: mon,
       endAt: withTime(mon, 22, 30),
@@ -117,6 +175,7 @@ function sampleEvents() {
     {
       id: uid(),
       type: 'mystery_short',
+      emoji: '🕵️',
       title: '短推理劇本殺',
       startAt: wed,
       endAt: withTime(wed, 22, 30),
@@ -145,6 +204,7 @@ function sampleEvents() {
 type EventRow = {
   id: string;
   type: string;
+  emoji: string | null;
   title: string;
   start_at: string;
   end_at: string | null;
@@ -156,7 +216,7 @@ type EventRow = {
 async function loadEvents(db: D1Database, eventId?: string) {
   const where = eventId ? 'WHERE id = ?' : '';
   const evStmt = db.prepare(
-    `SELECT id, type, title, start_at, end_at, location, description, created_at
+    `SELECT id, type, emoji, title, start_at, end_at, location, description, created_at
      FROM events ${where} ORDER BY start_at ASC`,
   );
   const evRes = await (eventId ? evStmt.bind(eventId) : evStmt).all<EventRow>();
@@ -205,14 +265,28 @@ async function loadEvents(db: D1Database, eventId?: string) {
       claimed_at: string;
     }>();
 
+  const subRes = await db
+    .prepare(
+      `SELECT event_id, COUNT(*) AS c FROM subscriptions
+       WHERE event_id IN (${ph}) GROUP BY event_id`,
+    )
+    .bind(...ids)
+    .all<{ event_id: string; c: number }>();
+  const subCount: Record<string, number> = {};
+  subRes.results.forEach((r) => {
+    subCount[r.event_id] = r.c;
+  });
+
   return events.map((e) => ({
     id: e.id,
     type: e.type,
+    emoji: e.emoji || '',
     title: e.title,
     startAt: e.start_at,
     endAt: e.end_at || '',
     location: e.location || '',
     description: e.description || '',
+    subscriberCount: subCount[e.id] || 0,
     createdAt: e.created_at,
     sections: secRes.results
       .filter((s) => s.event_id === e.id)
@@ -252,12 +326,13 @@ function eventInsertBatch(db: D1Database, ev: Json, organizerToken: string) {
   stmts.push(
     db
       .prepare(
-        `INSERT INTO events (id, type, title, start_at, end_at, location, description, organizer_token, created_at, updated_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?)`,
+        `INSERT INTO events (id, type, emoji, title, start_at, end_at, location, description, organizer_token, created_at, updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
       )
       .bind(
         id,
         String(ev.type || 'other'),
+        (ev.emoji as string) || null,
         String(ev.title || ''),
         String(ev.startAt || ''),
         (ev.endAt as string) || null,
@@ -323,7 +398,12 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
   const method = request.method;
 
   let body: Json = {};
-  if (method === 'POST' || method === 'PATCH' || method === 'DELETE') {
+  if (
+    method === 'POST' ||
+    method === 'PATCH' ||
+    method === 'PUT' ||
+    method === 'DELETE'
+  ) {
     try {
       const t = await request.text();
       body = t ? JSON.parse(t) : {};
@@ -381,7 +461,19 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
         if (res.meta.changes !== 1) {
           return err(409, '呢個位啱啱畀人搶咗，揀第個位啦');
         }
-        return json(await loadOne(env.DB, eid));
+        const ev = await loadOne(env.DB, eid);
+        // Fire once on the transition into "full".
+        const fill = await eventFill(env.DB, eid);
+        if (fill.capacity > 0 && fill.filled >= fill.capacity) {
+          await notifyWebhook(env.DB, {
+            type: 'event_full',
+            eventId: eid,
+            title: ev?.title || '',
+            startAt: ev?.startAt || '',
+            url: `/e/${eid}`,
+          });
+        }
+        return json(ev);
       }
 
       // POST /api/events/:id/unclaim
@@ -391,11 +483,54 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
           position: number;
           claimerToken: string;
         };
-        await env.DB.prepare(
+        const before = await eventFill(env.DB, eid);
+        const wasFull =
+          before.capacity > 0 && before.filled >= before.capacity;
+        const upd = await env.DB.prepare(
           `UPDATE slots SET claimed_by = NULL, claimer_token = NULL, claimed_at = NULL
            WHERE section_id = ? AND position = ? AND claimer_token = ?`,
         )
           .bind(sectionId, position, claimerToken)
+          .run();
+
+        if (wasFull && upd.meta.changes === 1) {
+          // A spot opened in a previously-full event: tell the waitlist,
+          // then clear it (one-shot — they should claim quickly).
+          const subs = await env.DB.prepare(
+            `SELECT contact FROM subscriptions WHERE event_id = ? ORDER BY created_at ASC`,
+          )
+            .bind(eid)
+            .all<{ contact: string }>();
+          if (subs.results.length > 0) {
+            const ev = await loadOne(env.DB, eid);
+            await notifyWebhook(env.DB, {
+              type: 'spot_opened',
+              eventId: eid,
+              title: ev?.title || '',
+              startAt: ev?.startAt || '',
+              url: `/e/${eid}`,
+              subscribers: subs.results.map((s) => s.contact),
+            });
+            await env.DB.prepare(
+              `DELETE FROM subscriptions WHERE event_id = ?`,
+            )
+              .bind(eid)
+              .run();
+          }
+        }
+        return json(await loadOne(env.DB, eid));
+      }
+
+      // POST /api/events/:id/subscribe  — join the waitlist (public)
+      if (parts[2] === 'subscribe' && method === 'POST') {
+        const contact = String((body as { contact?: string }).contact || '')
+          .trim()
+          .slice(0, 120);
+        if (!contact) return err(400, '請輸入聯絡方法');
+        await env.DB.prepare(
+          `INSERT INTO subscriptions (id, event_id, contact, created_at) VALUES (?,?,?,?)`,
+        )
+          .bind(uid(), eid, contact, new Date().toISOString())
           .run();
         return json(await loadOne(env.DB, eid));
       }
@@ -436,6 +571,22 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
     // ---------- admin ----------
     if (isAdminReq) {
       if (parts[1] === 'verify' && method === 'GET') return json({ ok: true });
+
+      // GET/PUT /api/admin/settings  — notification webhook URL
+      if (parts[1] === 'settings') {
+        if (method === 'GET') {
+          return json({ webhookUrl: await getSetting(env.DB, 'webhook_url') });
+        }
+        if (method === 'PUT') {
+          const url = String(
+            (body as { webhookUrl?: string }).webhookUrl || '',
+          ).trim();
+          if (url && !/^https?:\/\//i.test(url))
+            return err(400, 'Webhook URL 必須以 http(s):// 開頭');
+          await setSetting(env.DB, 'webhook_url', url);
+          return json({ webhookUrl: url });
+        }
+      }
 
       // POST /api/admin/seed  — wipe + load demo data (for re-running the pitch)
       if (parts[1] === 'seed' && method === 'POST') {

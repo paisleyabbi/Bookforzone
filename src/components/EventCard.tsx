@@ -1,6 +1,10 @@
 import { C, FONT } from '../theme';
 import { typeCfg } from '../lib/eventTypes';
-import { totalFillCount, totalCapacity } from '../lib/events';
+import {
+  totalFillCount,
+  totalCapacity,
+  sectionFillCount,
+} from '../lib/events';
 import { formatShortDate, formatTimeOnly, WEEKDAYS_EN } from '../lib/date';
 import { TypeBadge } from './common';
 import type { EventRecord } from '../types';
@@ -67,7 +71,7 @@ export function EventCard({
 
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1.5">
-            <TypeBadge type={ev.type} size="sm" />
+            <TypeBadge type={ev.type} emoji={ev.emoji} size="sm" />
             <span
               style={{
                 color: cfg.color,
@@ -119,27 +123,71 @@ export function EventCard({
             <span className="truncate">📍 {ev.location || '—'}</span>
           </div>
 
-          <div className="mt-2.5">
-            <div
-              className="text-xs flex items-center justify-between mb-1"
-              style={{ color: C.muted, fontFamily: FONT.body }}
-            >
-              <span>
-                {filled} / {total}
-              </span>
-            </div>
-            <div
-              className="h-1.5 rounded-full overflow-hidden"
-              style={{ background: C.borderSoft }}
-            >
-              <div
-                className="h-full transition-all"
-                style={{
-                  width: `${pct}%`,
-                  background: isFull ? C.yellow : cfg.color,
-                }}
-              />
-            </div>
+          <div className="mt-2.5 space-y-1.5">
+            {ev.sections.length > 1 ? (
+              ev.sections.map((sec) => {
+                const sf = sectionFillCount(sec);
+                const sc = sec.slots.length;
+                const sp = sc > 0 ? (sf / sc) * 100 : 0;
+                const secFull = sf >= sc && sc > 0;
+                return (
+                  <div key={sec.id}>
+                    <div
+                      className="text-xs flex items-center justify-between mb-0.5"
+                      style={{ color: C.muted, fontFamily: FONT.body }}
+                    >
+                      <span style={{ fontWeight: 700, color: C.inkSoft }}>
+                        {sec.name}
+                      </span>
+                      <span>
+                        {sf} / {sc}
+                        {secFull && (
+                          <span style={{ color: C.navy, fontWeight: 700 }}>
+                            {' '}
+                            · 滿
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                    <div
+                      className="h-1.5 rounded-full overflow-hidden"
+                      style={{ background: C.borderSoft }}
+                    >
+                      <div
+                        className="h-full transition-all"
+                        style={{
+                          width: `${sp}%`,
+                          background: secFull ? C.yellow : cfg.color,
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              <div>
+                <div
+                  className="text-xs flex items-center justify-between mb-1"
+                  style={{ color: C.muted, fontFamily: FONT.body }}
+                >
+                  <span>
+                    {filled} / {total}
+                  </span>
+                </div>
+                <div
+                  className="h-1.5 rounded-full overflow-hidden"
+                  style={{ background: C.borderSoft }}
+                >
+                  <div
+                    className="h-full transition-all"
+                    style={{
+                      width: `${pct}%`,
+                      background: isFull ? C.yellow : cfg.color,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

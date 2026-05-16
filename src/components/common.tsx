@@ -17,17 +17,19 @@ export function YellowHighlight({ children }: { children: React.ReactNode }) {
 
 export function TypeBadge({
   type,
+  emoji,
   size = 'sm',
 }: {
   type: string;
+  emoji?: string;
   size?: 'sm' | 'lg';
 }) {
   const cfg = typeCfg(type);
   const Icon = cfg.icon;
   const dims =
     size === 'lg'
-      ? { box: '36px', icon: 18, text: '13px' }
-      : { box: '26px', icon: 13, text: '11px' };
+      ? { box: '36px', icon: 18, text: '13px', emoji: '20px' }
+      : { box: '26px', icon: 13, text: '11px', emoji: '15px' };
   return (
     <div className="inline-flex items-center gap-1.5">
       <div
@@ -40,7 +42,11 @@ export function TypeBadge({
           borderRadius: '4px',
         }}
       >
-        <Icon size={dims.icon} strokeWidth={2.25} />
+        {emoji ? (
+          <span style={{ fontSize: dims.emoji, lineHeight: 1 }}>{emoji}</span>
+        ) : (
+          <Icon size={dims.icon} strokeWidth={2.25} />
+        )}
       </div>
       {size === 'lg' && (
         <span

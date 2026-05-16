@@ -197,6 +197,11 @@ secret is picked up.
 5. To hand to organizers: give them the `/admin/<secret>` URL. To hand to
    members: give them the plain `/` URL, or a specific event's
    `/e/<id>` URL (there is a **複製連結** button on each event for this).
+6. (Optional) Notifications: in the admin page footer there is a
+   **通知 Webhook** field. Paste a Zapier/Make catch-hook or Telegram bot URL
+   to receive `event_full` / `spot_opened` POSTs (payload shapes are in
+   `README.md` → "Notifications webhook"). Leave blank to disable — everything
+   else still works.
 
 ---
 

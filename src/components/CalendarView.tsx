@@ -221,7 +221,13 @@ export function CalendarView({
                         className="w-full flex items-center gap-1 px-1 py-0.5 text-left transition-all hover:opacity-80"
                         style={{ background: cfg.color, borderRadius: '2px' }}
                       >
-                        <Icon size={9} color="white" strokeWidth={2.5} />
+                        {ev.emoji ? (
+                          <span style={{ fontSize: '9px', lineHeight: 1 }}>
+                            {ev.emoji}
+                          </span>
+                        ) : (
+                          <Icon size={9} color="white" strokeWidth={2.5} />
+                        )}
                         <span
                           style={{
                             fontFamily: FONT.body,

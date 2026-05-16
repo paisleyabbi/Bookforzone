@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { ArrowLeft, Plus, X, Check } from 'lucide-react';
+import { ArrowLeft, Plus, X, Check, ClipboardPaste } from 'lucide-react';
 import { C, FONT } from '../theme';
 import { EVENT_TYPE_KEYS, EVENT_TYPES } from '../lib/eventTypes';
 import { makeSlots, uid } from '../lib/events';
 import { toLocalInputValue, fromLocalInputValue } from '../lib/date';
+import { parseWhatsApp } from '../lib/parseWhatsApp';
 import type { EventRecord, EventType } from '../types';
 
 export function EventEditor({
@@ -125,6 +126,26 @@ export function EventEditor({
     onSave(draft);
   };
 
+  const [paste, setPaste] = useState('');
+  const [pasteOpen, setPasteOpen] = useState(isNew);
+
+  const applyPaste = () => {
+    if (!paste.trim()) return;
+    const parsed = parseWhatsApp(paste);
+    setDraft((d) => ({
+      ...d,
+      ...parsed,
+      // never lose identity / creation metadata
+      id: d.id,
+      createdAt: d.createdAt,
+      notes: d.notes,
+      sections:
+        parsed.sections && parsed.sections.length
+          ? parsed.sections
+          : d.sections,
+    }));
+  };
+
   const fieldStyle: React.CSSProperties = {
     background: 'white',
     border: `1px solid ${C.border}`,
@@ -185,6 +206,71 @@ export function EventEditor({
         }}
         className="space-y-5"
       >
+        <div
+          style={{
+            background: C.yellowBg,
+            border: `1px solid ${C.yellow}`,
+            borderRadius: '6px',
+            padding: '14px',
+          }}
+        >
+          <button
+            onClick={() => setPasteOpen((o) => !o)}
+            className="flex items-center gap-1.5 w-full text-left"
+            style={{
+              fontFamily: FONT.body,
+              color: C.navy,
+              fontWeight: 800,
+              fontSize: '13px',
+            }}
+          >
+            <ClipboardPaste size={15} />
+            貼上 WhatsApp 訊息，自動填表
+            <span
+              style={{ marginLeft: 'auto', color: C.muted, fontWeight: 400 }}
+            >
+              {pasteOpen ? '▲' : '▼'}
+            </span>
+          </button>
+          {pasteOpen && (
+            <>
+              <textarea
+                value={paste}
+                onChange={(e) => setPaste(e.target.value)}
+                placeholder={
+                  '貼上原本喺 WhatsApp 嘅活動帖文⋯⋯\n例：\n📚 盲盒讀書會\n6月20日 (五) 19:30-21:30\n地點：南洋中心1樓34室\n分享位\n1. 主持\n2.\n聆聽位\n1.'
+                }
+                rows={5}
+                className="w-full px-3 py-2 mt-2 text-sm focus:outline-none resize-y"
+                style={{ ...fieldStyle, lineHeight: '1.5' }}
+              />
+              <div className="flex items-center gap-2 mt-2">
+                <button
+                  onClick={applyPaste}
+                  disabled={!paste.trim()}
+                  className="px-3 py-1.5 text-sm flex items-center gap-1.5"
+                  style={{
+                    background: C.navy,
+                    color: 'white',
+                    borderRadius: '4px',
+                    fontFamily: FONT.body,
+                    fontWeight: 700,
+                    opacity: paste.trim() ? 1 : 0.5,
+                  }}
+                >
+                  <Check size={13} /> 自動填入
+                </button>
+                <span
+                  className="text-xs"
+                  style={{ color: C.muted, fontFamily: FONT.body }}
+                >
+                  填完可手動修改，確認後先儲存
+                </span>
+              </div>
+            </>
+          )}
+        </div>
+
         <div>
           <label style={labelStyle}>活動類型</label>
           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -215,6 +301,30 @@ export function EventEditor({
                 </button>
               );
             })}
+          </div>
+        </div>
+
+        <div>
+          <label style={labelStyle}>圖示 Emoji（選填）</label>
+          <div className="flex items-center gap-3 mt-1.5">
+            <input
+              value={draft.emoji || ''}
+              onChange={(e) =>
+                setDraft((d) => ({
+                  ...d,
+                  emoji: [...e.target.value.trim()].slice(0, 2).join(''),
+                }))
+              }
+              placeholder="📖"
+              className="w-16 px-3 py-2 text-center text-lg focus:outline-none"
+              style={fieldStyle}
+            />
+            <span
+              className="text-xs"
+              style={{ color: C.muted, fontFamily: FONT.body }}
+            >
+              用手機 / 鍵盤打一個 emoji，會喺日曆同列表顯示。留空則用類型預設圖示。
+            </span>
           </div>
         </div>
 

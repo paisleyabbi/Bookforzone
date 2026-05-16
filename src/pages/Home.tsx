@@ -45,6 +45,9 @@ export function Home({ admin }: { admin: boolean }) {
     }
   };
 
+  const [webhook, setWebhook] = useState('');
+  const [webhookSaved, setWebhookSaved] = useState(false);
+
   useEffect(() => {
     let alive = true;
     api
@@ -60,6 +63,26 @@ export function Home({ admin }: { admin: boolean }) {
       alive = false;
     };
   }, [toast]);
+
+  useEffect(() => {
+    if (!admin || !token) return;
+    api
+      .getSettings(token)
+      .then((s) => setWebhook(s.webhookUrl))
+      .catch(() => {});
+  }, [admin, token]);
+
+  const saveWebhook = async () => {
+    if (!token) return;
+    try {
+      const s = await api.setSettings(webhook.trim(), token);
+      setWebhook(s.webhookUrl);
+      setWebhookSaved(true);
+      setTimeout(() => setWebhookSaved(false), 1800);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '儲存失敗', 'error');
+    }
+  };
 
   const base = admin ? `/admin/${token}` : '';
   const openEvent = (id: string) => nav(`${base}/e/${id}`);
@@ -242,6 +265,61 @@ export function Home({ admin }: { admin: boolean }) {
                   WhatsApp 群組洗版。
                 </span>
               </div>
+              {admin && (
+                <div
+                  className="mt-4 p-3"
+                  style={{
+                    background: C.card,
+                    border: `1px solid ${C.border}`,
+                    borderRadius: '6px',
+                  }}
+                >
+                  <div
+                    className="mb-1"
+                    style={{
+                      color: C.navy,
+                      fontWeight: 800,
+                      letterSpacing: '0.05em',
+                    }}
+                  >
+                    通知 Webhook（選填）
+                  </div>
+                  <p className="mb-2" style={{ color: C.muted }}>
+                    填上一個 Webhook URL（Zapier / Make / Telegram bot
+                    等）。活動爆滿、或爆滿後有人取消空出位時，系統會
+                    POST 通知去呢個 URL（包埋候補名單）。
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <input
+                      value={webhook}
+                      onChange={(e) => setWebhook(e.target.value)}
+                      placeholder="https://hooks.example.com/..."
+                      className="flex-1 px-2 py-1.5 focus:outline-none"
+                      style={{
+                        background: 'white',
+                        border: `1px solid ${C.border}`,
+                        borderRadius: '4px',
+                        fontFamily: FONT.body,
+                        color: C.ink,
+                        fontSize: '12px',
+                      }}
+                    />
+                    <button
+                      onClick={saveWebhook}
+                      className="px-3 py-1.5"
+                      style={{
+                        background: C.navy,
+                        color: 'white',
+                        borderRadius: '4px',
+                        fontFamily: FONT.body,
+                        fontWeight: 700,
+                      }}
+                    >
+                      {webhookSaved ? '已儲存' : '儲存'}
+                    </button>
+                  </div>
+                </div>
+              )}
               {admin && (
                 <div className="flex gap-3 mt-3">
                   {!confirmReset ? (

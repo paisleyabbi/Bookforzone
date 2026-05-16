@@ -119,6 +119,16 @@ export function EventPage({ admin }: { admin: boolean }) {
     }
   };
 
+  const subscribe = async (contactStr: string) => {
+    if (!id) return;
+    try {
+      setEv(await api.subscribe(id, { contact: contactStr }));
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '登記失敗', 'error');
+      throw err;
+    }
+  };
+
   const del = async () => {
     if (!id || !token) return;
     try {
@@ -162,6 +172,7 @@ export function EventPage({ admin }: { admin: boolean }) {
             onAdminClearNote={adminClearNote}
             onEdit={() => nav(`${base}/e/${id}/edit`)}
             onDelete={del}
+            onSubscribe={subscribe}
           />
         )}
       </main>

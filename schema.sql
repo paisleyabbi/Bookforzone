@@ -1,12 +1,15 @@
 -- Bookfort Zone — D1 / SQLite schema (handover §7)
+DROP TABLE IF EXISTS subscriptions;
 DROP TABLE IF EXISTS notes;
 DROP TABLE IF EXISTS slots;
 DROP TABLE IF EXISTS sections;
 DROP TABLE IF EXISTS events;
+DROP TABLE IF EXISTS settings;
 
 CREATE TABLE events (
   id TEXT PRIMARY KEY,
   type TEXT NOT NULL,
+  emoji TEXT,
   title TEXT NOT NULL,
   start_at TEXT NOT NULL,
   end_at TEXT,
@@ -42,7 +45,22 @@ CREATE TABLE notes (
   claimed_at TEXT NOT NULL
 );
 
+-- Waitlist: participants opt in to be told when a spot opens in a full event.
+CREATE TABLE subscriptions (
+  id TEXT PRIMARY KEY,
+  event_id TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  contact TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+-- Single-row-per-key config (e.g. the notification webhook URL).
+CREATE TABLE settings (
+  key TEXT PRIMARY KEY,
+  value TEXT
+);
+
 CREATE INDEX idx_sections_event ON sections(event_id);
 CREATE INDEX idx_slots_section ON slots(section_id);
 CREATE INDEX idx_notes_event ON notes(event_id);
 CREATE INDEX idx_events_start ON events(start_at);
+CREATE INDEX idx_subs_event ON subscriptions(event_id);

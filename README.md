@@ -32,6 +32,18 @@ Stack: Vite + React + TypeScript · Cloudflare Pages Functions · Cloudflare D1
 - **Atomic claim** — verified: 20 concurrent requests → exactly 1 winner, rest get 409
 - Anonymous identity (per-browser token) → un-claim your own slot / notes, no login
 - Admin via secret link `/admin/<token>`: create / edit / delete events, clear any slot, prefill host
+- **WhatsApp paste → auto-fill**: admin pastes an existing WhatsApp post; the
+  editor extracts title, date/time, location, sections + capacities, prefilled
+  names, type and emoji (always reviewable before save)
+- **Custom emoji per event**: admin types any keyboard emoji; it shows on the
+  card, calendar chip and detail badge. Adding new event styles needs no code
+  change (falls back to the type's icon if left blank)
+- **Per-section progress bars**: multi-section events (e.g. 分享位 / 聆聽位)
+  show one bar each, so vacancies are visible at a glance in the list
+- **Notifications (webhook)**: organizer sets a webhook URL once; the server
+  POSTs `event_full` when an event fills, and `spot_opened` (with the waitlist
+  contacts) when a spot frees up in a previously-full event. Participants can
+  leave a contact ("通知我有位") on full events — one-shot waitlist, no accounts
 - Copy-link button on each event (paste into WhatsApp)
 - Live refresh: open it on two phones, watch a claim appear within seconds
 - "重設示範資料" admin button to reset to 3 sample events between demo runs
@@ -78,6 +90,28 @@ participants; keep `/admin/<your-secret>` for the 4 organizers (share it like a
 Wi-Fi password). After deploy, open the admin link once and click
 **重設示範資料** to load sample events for the pitch. See `DEPLOY.md` §10 for
 troubleshooting.
+
+## Notifications webhook
+
+Set the URL in the admin page footer (通知 Webhook). On the configured triggers
+the server sends `POST <url>` with JSON:
+
+```jsonc
+// when an event fills up
+{ "type": "event_full", "eventId": "...", "title": "...",
+  "startAt": "ISO", "url": "/e/<id>", "sentAt": "ISO" }
+
+// when a spot frees up in a previously-full event
+{ "type": "spot_opened", "eventId": "...", "title": "...",
+  "startAt": "ISO", "url": "/e/<id>",
+  "subscribers": ["@some_ig", "9123 4567"], "sentAt": "ISO" }
+```
+
+Point it at a Zapier/Make catch-hook, a Telegram bot endpoint, or any service
+that can message the organizers / waitlist. The waitlist is one-shot: contacts
+are sent once then cleared, so people re-subscribe if they miss it. Delivery is
+fire-and-forget — a down webhook never blocks a sign-up. (Could not be tested
+against a real external endpoint in the sandbox; verified locally end-to-end.)
 
 ## Notes / open questions (from handover §9)
 

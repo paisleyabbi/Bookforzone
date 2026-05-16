@@ -8,6 +8,7 @@ import {
   Calendar as CalendarIcon,
   Link2,
   Check,
+  BellRing,
 } from 'lucide-react';
 import { C, FONT } from '../theme';
 import { totalFillCount, totalCapacity, sectionFillCount } from '../lib/events';
@@ -30,6 +31,7 @@ export function EventDetail({
   onAdminClearNote,
   onEdit,
   onDelete,
+  onSubscribe,
 }: {
   ev: EventRecord;
   userToken: string;
@@ -43,10 +45,30 @@ export function EventDetail({
   onAdminClearNote: (id: string) => void;
   onEdit: () => void;
   onDelete: () => void;
+  onSubscribe: (contact: string) => Promise<void>;
 }) {
   const filled = totalFillCount(ev);
   const total = totalCapacity(ev);
+  const isFull = total > 0 && filled >= total;
   const [copied, setCopied] = useState(false);
+  const [contact, setContact] = useState('');
+  const [subbing, setSubbing] = useState(false);
+  const [subbed, setSubbed] = useState(false);
+
+  const submitSub = async () => {
+    const v = contact.trim();
+    if (!v) return;
+    setSubbing(true);
+    try {
+      await onSubscribe(v);
+      setSubbed(true);
+      setContact('');
+    } catch {
+      /* parent toasts */
+    } finally {
+      setSubbing(false);
+    }
+  };
 
   const copyLink = async () => {
     const url = `${window.location.origin}/e/${ev.id}`;
@@ -132,7 +154,7 @@ export function EventDetail({
         }}
       >
         <div className="flex items-center gap-2.5 mb-3">
-          <TypeBadge type={ev.type} size="lg" />
+          <TypeBadge type={ev.type} emoji={ev.emoji} size="lg" />
         </div>
 
         <h1
@@ -218,6 +240,88 @@ export function EventDetail({
               </div>
             );
           })}
+
+          {isFull && (
+            <div
+              style={{
+                background: C.yellowBg,
+                border: `1px solid ${C.yellow}`,
+                borderRadius: '6px',
+                padding: '14px 16px',
+              }}
+            >
+              <div
+                className="flex items-center gap-1.5 mb-1"
+                style={{
+                  fontFamily: FONT.body,
+                  color: C.navy,
+                  fontWeight: 800,
+                  fontSize: '14px',
+                }}
+              >
+                <BellRing size={14} /> 已滿 — 候補通知
+              </div>
+              {subbed ? (
+                <p
+                  className="text-sm"
+                  style={{ color: C.inkSoft, fontFamily: FONT.body }}
+                >
+                  ✓ 已登記。有人取消時主辦會透過你留低嘅方法通知你。
+                </p>
+              ) : (
+                <>
+                  <p
+                    className="text-xs mb-2"
+                    style={{ color: C.inkSoft, fontFamily: FONT.body }}
+                  >
+                    留低聯絡方法（IG / WhatsApp / Email
+                    皆可），有位空出時會通知你。
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <input
+                      value={contact}
+                      onChange={(e) => setContact(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') submitSub();
+                      }}
+                      placeholder="例：@my_ig / 9123 4567"
+                      className="flex-1 px-2 py-1.5 text-sm focus:outline-none"
+                      style={{
+                        background: 'white',
+                        border: `1px solid ${C.border}`,
+                        borderRadius: '4px',
+                        fontFamily: FONT.body,
+                        color: C.ink,
+                      }}
+                    />
+                    <button
+                      onClick={submitSub}
+                      disabled={subbing || !contact.trim()}
+                      className="px-3 py-1.5 text-sm"
+                      style={{
+                        background: C.navy,
+                        color: 'white',
+                        borderRadius: '4px',
+                        fontFamily: FONT.body,
+                        fontWeight: 700,
+                        opacity: subbing || !contact.trim() ? 0.6 : 1,
+                      }}
+                    >
+                      {subbing ? '⋯' : '通知我'}
+                    </button>
+                  </div>
+                </>
+              )}
+              {isAdmin && (ev.subscriberCount || 0) > 0 && (
+                <p
+                  className="text-xs mt-2"
+                  style={{ color: C.muted, fontFamily: FONT.body }}
+                >
+                  候補人數：{ev.subscriberCount}
+                </p>
+              )}
+            </div>
+          )}
 
           <NotesSection
             notes={ev.notes || []}
