@@ -36,6 +36,19 @@ const err = (status: number, message: string) => json({ error: message }, status
 
 const uid = () => crypto.randomUUID().replace(/-/g, '');
 
+// Channel slugs an event is released to: strings only, trimmed, non-empty,
+// length- and count-capped, de-duped. Defends the DB from malformed input.
+function cleanChannels(v: unknown): string[] {
+  if (!Array.isArray(v)) return [];
+  const out: string[] = [];
+  for (const x of v) {
+    const s = String(x ?? '').trim().slice(0, 40);
+    if (s && !out.includes(s)) out.push(s);
+    if (out.length >= 10) break;
+  }
+  return out;
+}
+
 // ---------- settings + notifications ----------
 async function getSetting(db: D1Database, key: string): Promise<string> {
   const row = await db
@@ -349,9 +362,7 @@ function eventInsertBatch(db: D1Database, ev: Json, organizerToken: string) {
         (ev.endAt as string) || null,
         (ev.location as string) || null,
         (ev.description as string) || null,
-        JSON.stringify(
-          Array.isArray(ev.channels) ? (ev.channels as string[]) : [],
-        ),
+        JSON.stringify(cleanChannels(ev.channels)),
         organizerToken,
         String(ev.createdAt || now),
         now,
@@ -411,6 +422,15 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
   const parts = Array.isArray(raw) ? raw : [raw];
   const method = request.method;
 
+  // Reject unauthenticated admin requests before reading/parsing the body.
+  const isAdminReq = parts[0] === 'admin';
+  if (isAdminReq) {
+    const tok = request.headers.get('X-Organizer-Token') || '';
+    if (!env.ORGANIZER_TOKEN || tok !== env.ORGANIZER_TOKEN) {
+      return err(401, '管理員權杖無效');
+    }
+  }
+
   let body: Json = {};
   if (
     method === 'POST' ||
@@ -423,14 +443,6 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
       body = t ? JSON.parse(t) : {};
     } catch {
       body = {};
-    }
-  }
-
-  const isAdminReq = parts[0] === 'admin';
-  if (isAdminReq) {
-    const tok = request.headers.get('X-Organizer-Token') || '';
-    if (!env.ORGANIZER_TOKEN || tok !== env.ORGANIZER_TOKEN) {
-      return err(401, '管理員權杖無效');
     }
   }
 
@@ -502,7 +514,13 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
           claimerToken: string;
           name: string;
         };
-        if (!sectionId || !position || !claimerToken || !String(name).trim())
+        if (
+          !sectionId ||
+          !Number.isInteger(position) ||
+          position <= 0 ||
+          !claimerToken ||
+          !String(name).trim()
+        )
           return err(400, '資料不完整');
         const res = await env.DB.prepare(
           `UPDATE slots SET claimed_by = ?, claimer_token = ?, claimed_at = ?
@@ -686,14 +704,16 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
           const list = (body as { members?: unknown }).members;
           if (!Array.isArray(list)) return err(400, '格式錯誤');
           const seen = new Set<string>();
+          const cap = (v: unknown, n: number) =>
+            String(v || '').trim().slice(0, n);
           const clean = list
             .map((m) => {
               const o = (m || {}) as Record<string, unknown>;
               return {
-                username: String(o.username || '').trim(),
-                phone: String(o.phone || '').trim(),
-                ig: String(o.ig || '').trim(),
-                note: String(o.note || '').trim(),
+                username: cap(o.username, 100),
+                phone: cap(o.phone, 50),
+                ig: cap(o.ig, 100),
+                note: cap(o.note, 300),
               };
             })
             .filter((m) => {
@@ -778,7 +798,9 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
         if (method === 'PUT') {
           const cfg = (body as { config?: unknown }).config;
           if (!cfg || typeof cfg !== 'object') return err(400, '格式錯誤');
-          await setSetting(env.DB, 'channel_config', JSON.stringify(cfg));
+          const serialized = JSON.stringify(cfg);
+          if (serialized.length > 5000) return err(400, '設定過大');
+          await setSetting(env.DB, 'channel_config', serialized);
           return json(cfg);
         }
       }
@@ -793,7 +815,7 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
         const chans = (body as { channels?: unknown }).channels;
         if (!Array.isArray(chans)) return err(400, '格式錯誤');
         await env.DB.prepare(`UPDATE events SET channels = ? WHERE id = ?`)
-          .bind(JSON.stringify(chans), parts[2])
+          .bind(JSON.stringify(cleanChannels(chans)), parts[2])
           .run();
         return json(await loadOne(env.DB, parts[2]));
       }
@@ -893,6 +915,7 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
 
     return err(404, 'not found');
   } catch (e) {
-    return err(500, e instanceof Error ? e.message : 'server error');
+    console.error('API error:', e);
+    return err(500, '伺服器發生錯誤，請稍後再試');
   }
 };
