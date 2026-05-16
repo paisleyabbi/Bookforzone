@@ -7,6 +7,8 @@ export function SlotRow({
   slot,
   isAdmin,
   isMine,
+  eventTitle,
+  eventWhen,
   onClaim,
   onUnclaim,
   onAdminClear,
@@ -14,6 +16,8 @@ export function SlotRow({
   slot: Slot;
   isAdmin: boolean;
   isMine: boolean;
+  eventTitle: string;
+  eventWhen: string;
   onClaim: (name: string) => Promise<void>;
   onUnclaim: () => void;
   onAdminClear: () => void;
@@ -34,6 +38,10 @@ export function SlotRow({
       setVal('');
       return;
     }
+    const ok = window.confirm(
+      `確認報名？\n\n活動：${eventTitle}\n時間：${eventWhen}\n名字：${v}`,
+    );
+    if (!ok) return;
     setBusy(true);
     try {
       await onClaim(v);
@@ -167,7 +175,14 @@ export function SlotRow({
         </span>
         {isMine && (
           <button
-            onClick={onUnclaim}
+            onClick={() => {
+              if (
+                window.confirm(
+                  `確認取消報名？\n\n活動：${eventTitle}\n時間：${eventWhen}\n名字：${slot.claimedBy}`,
+                )
+              )
+                onUnclaim();
+            }}
             title="取消報名"
             className="opacity-60 hover:opacity-100"
             style={{ color: C.navy }}

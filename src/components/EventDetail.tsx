@@ -9,7 +9,9 @@ import {
   Link2,
   Check,
   BellRing,
+  MessageSquare,
 } from 'lucide-react';
+import { eventToWhatsApp } from '../lib/whatsapp';
 import { C, FONT } from '../theme';
 import { totalFillCount, totalCapacity, sectionFillCount } from '../lib/events';
 import { formatEventTime } from '../lib/date';
@@ -51,6 +53,7 @@ export function EventDetail({
   const total = totalCapacity(ev);
   const isFull = total > 0 && filled >= total;
   const [copied, setCopied] = useState(false);
+  const [copiedWa, setCopiedWa] = useState(false);
   const [contact, setContact] = useState('');
   const [subbing, setSubbing] = useState(false);
   const [subbed, setSubbed] = useState(false);
@@ -81,6 +84,17 @@ export function EventDetail({
     setTimeout(() => setCopied(false), 1800);
   };
 
+  const copyWhatsApp = async () => {
+    const text = eventToWhatsApp(ev);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      window.prompt('複製 WhatsApp 格式', text);
+    }
+    setCopiedWa(true);
+    setTimeout(() => setCopiedWa(false), 1800);
+  };
+
   return (
     <div>
       <div className="flex items-center justify-between mb-5">
@@ -107,6 +121,22 @@ export function EventDetail({
           >
             {copied ? <Check size={14} /> : <Link2 size={14} />}
             {copied ? '已複製' : '複製連結'}
+          </button>
+          <button
+            onClick={copyWhatsApp}
+            className="flex items-center gap-1 text-sm px-3 py-1.5"
+            style={{
+              color: copiedWa ? C.green : C.navy,
+              fontFamily: FONT.body,
+              fontWeight: 700,
+              border: `1px solid ${C.navy}33`,
+              borderRadius: '4px',
+              background: C.card,
+            }}
+            title="複製成 WhatsApp 訊息格式"
+          >
+            {copiedWa ? <Check size={14} /> : <MessageSquare size={14} />}
+            {copiedWa ? '已複製' : '複製成 WhatsApp'}
           </button>
           {isAdmin && (
             <>
@@ -231,6 +261,8 @@ export function EventDetail({
                       slot={slot}
                       isAdmin={isAdmin}
                       isMine={slot.claimerToken === userToken}
+                      eventTitle={ev.title || '(未命名)'}
+                      eventWhen={formatEventTime(ev.startAt, ev.endAt)}
                       onClaim={(name) => onClaim(sec.id, slot.position, name)}
                       onUnclaim={() => onUnclaim(sec.id, slot.position)}
                       onAdminClear={() => onAdminClear(sec.id, slot.position)}

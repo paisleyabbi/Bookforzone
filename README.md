@@ -50,6 +50,11 @@ Stack: Vite + React + TypeScript · Cloudflare Pages Functions · Cloudflare D1
   POSTs `event_full` when an event fills, and `spot_opened` (with the waitlist
   contacts) when a spot frees up in a previously-full event. Participants can
   leave a contact ("通知我有位") on full events — one-shot waitlist, no accounts
+- Confirmation popup on reserve / opt-out (shows event title, time, the name)
+- List view weekday shown as 星期一 / 星期四 / 星期六 (HK-friendly)
+- "複製成 WhatsApp" button: exports the event back to a WhatsApp-style post
+  (title / 地點 / 時間 / details / continuous numbered list) so organizers can
+  fall back to the old workflow anytime
 - Copy-link button on each event (paste into WhatsApp)
 - Live refresh: open it on two phones, watch a claim appear within seconds
 - "重設示範資料" admin button to reset to 3 sample events between demo runs

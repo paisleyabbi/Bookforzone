@@ -5,7 +5,7 @@ import {
   totalCapacity,
   sectionFillCount,
 } from '../lib/events';
-import { formatShortDate, formatTimeOnly, WEEKDAYS_EN } from '../lib/date';
+import { formatShortDate, formatTimeOnly, WEEKDAYS } from '../lib/date';
 import { TypeBadge } from './common';
 import type { EventRecord } from '../types';
 
@@ -58,14 +58,16 @@ export function EventCard({
           <div
             style={{
               fontFamily: FONT.body,
-              fontSize: '9px',
-              opacity: 0.85,
+              fontSize: '10px',
+              opacity: 0.9,
               marginTop: '4px',
-              letterSpacing: '0.08em',
-              fontWeight: 600,
+              fontWeight: 700,
             }}
           >
-            {WEEKDAYS_EN[new Date(ev.startAt).getDay()] || ''}
+            {(() => {
+              const d = new Date(ev.startAt);
+              return isNaN(d.getTime()) ? '' : `星期${WEEKDAYS[d.getDay()]}`;
+            })()}
           </div>
         </div>
 
