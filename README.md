@@ -96,11 +96,17 @@ Stack: Vite + React + TypeScript · Cloudflare Pages Functions · Cloudflare D1
 
 | URL | Who |
 |---|---|
-| `/` | public event list |
-| `/e/<event_id>` | public event detail (this is what you paste into WhatsApp) |
-| `/admin/<organizer_token>` | organizer dashboard |
+| `/` | neutral landing (no event list; real links live in the WhatsApp groups) |
+| `/c/reading` | 書識圈 channel page — events released to 書識圈 (public link) |
+| `/c/games` | 玩得書識 channel page — events released to 玩得書識 (public link) |
+| `/m/<member_token>` | 會員專頁 — every event; token rotated monthly by admin |
+| `/e/<event_id>` | event detail (this is what you paste into WhatsApp) |
+| `/admin/<organizer_token>` | organizer dashboard (all events, any visibility) |
 | `/admin/<organizer_token>/new` | new event |
-| `/admin/<organizer_token>/e/<id>` | organizer event view |
+| `/admin/<organizer_token>/e/<id>` | organizer event view (one-tap channel release) |
+| `/admin/<organizer_token>/channels` | rotate the 會員專頁 link + per-channel default types |
+| `/admin/<organizer_token>/profiles` | saved presets + custom event types |
+| `/admin/<organizer_token>/batch` | batch event creation |
 
 ## Local development
 
@@ -129,11 +135,14 @@ npm run build
 npx wrangler pages deploy dist --project-name=bookfort-events
 ```
 
-Wrangler prints a `https://bookfort-events.pages.dev` URL. Share `/` with
-participants; keep `/admin/<your-secret>` for the 4 organizers (share it like a
-Wi-Fi password). After deploy, open the admin link once and click
-**重設示範資料** to load sample events for the pitch. See `DEPLOY.md` §10 for
-troubleshooting.
+Wrangler prints a `https://bookfort-events.pages.dev` URL. Don't share `/`
+(it's a neutral landing): post **`/c/reading`** in the 書識圈 WhatsApp channel,
+**`/c/games`** in 玩得書識, and the monthly **`/m/<member_token>`** link in the
+members group (generate/rotate it on the admin 頻道 page). Keep
+`/admin/<your-secret>` for the 4 organizers (share it like a Wi-Fi password).
+After deploy, open the admin link once, click **重設示範資料** to load sample
+events, then open **頻道** to mint the first 會員專頁 link. See `DEPLOY.md` §10
+for troubleshooting.
 
 ## Notifications webhook
 
