@@ -1,0 +1,193 @@
+# HANDOVER — for a Claude Code (or human) session on a local machine
+
+You are picking up an in-progress project that was built using **Claude Code on
+the web** (a sandboxed cloud environment). This file gives you the context and a
+clean pickup path. Read it fully before changing code.
+
+---
+
+## 1. What this project is
+
+**書識圈 Bookfort Zone** — a shared, real-time event sign-up web app that
+replaces WhatsApp copy-paste for a Hong Kong book club. Everyone opening a link
+sees the same live list; slots lock atomically (no double-booking); organizers
+manage everything from one secret admin link. UI strings are **Cantonese
+(zh-HK)** by design — keep that voice.
+
+**Stack:** Vite + React + TypeScript (SPA) · Cloudflare Pages Functions
+(single catch-all worker) · Cloudflare D1 (SQLite) · Tailwind (inline-style
+heavy) · lucide-react. Hosting cost target: **$0** (Cloudflare free tier).
+
+`README.md` = feature/route overview + local dev. `DEPLOY.md` = step-by-step
+go-live. This file = architecture + conventions + pickup.
+
+---
+
+## 2. Repo / branch state
+
+- **All work is on branch `claude/review-handover-prototype-Utzeo`.** Continue
+  on it (or branch from it); don't assume `main` is current.
+- Latest commits (newest first): admin master switch for the member-login
+  gate · header logo swap · calendar redesign · lint sweep · member access
+  gate + admin management · per-event channel visibility · 3 channel landing
+  pages · custom event types · batch creation · WhatsApp parser/profiles.
+- Pushed and up to date with `origin`.
+
+---
+
+## 3. CRITICAL environment difference (read this)
+
+In the cloud build environment, `npx wrangler pages dev` was **killed with exit
+144 (SIGSTKFLT)** because that sandbox's kernel/seccomp + "Forbidden" network
+policy blocks the `workerd` runtime from binding a port. Pure-Node tooling
+(`vite build`, `tsc`, `eslint`, and even `wrangler d1 execute`) worked fine, so
+later backend changes were verified by **build + lint + code review** against
+already-proven handlers rather than a live server.
+
+**On a normal local PC this limitation does NOT apply.** You can and should run
+the full local dev server and do real end-to-end testing. The first thing worth
+doing is exactly the verification the cloud couldn't: spin up
+`wrangler pages dev` and exercise the newer endpoints (see §7).
+
+---
+
+## 4. Get running locally (do this first)
+
+```bash
+git fetch origin
+git checkout claude/review-handover-prototype-Utzeo
+npm install
+npm run build
+# fresh local D1 from the schema:
+npx wrangler d1 execute bookfort-events --local --file=schema.sql
+# (already-populated local DB from an older schema? also run:)
+npx wrangler d1 execute bookfort-events --local \
+  --file=migrations/0001_add_channels_to_events.sql   # dup-column error = already applied, harmless
+npx wrangler pages dev dist --compatibility-date=2024-11-01
+# → http://localhost:8788
+# admin: http://localhost:8788/admin/demo-organizer-token
+```
+
+Local admin token is `demo-organizer-token` (set in `wrangler.toml` `[vars]`;
+production uses the `ORGANIZER_TOKEN` secret instead). After it's up, open the
+admin URL → **重設示範資料** to seed 3 sample events.
+
+`npm run dev` (Vite only) serves the SPA but **not** the `/api/*` Functions —
+use `wrangler pages dev dist` for anything touching the backend.
+
+---
+
+## 5. Architecture map
+
+- **`functions/api/[[path]].ts`** — the *entire* backend: one catch-all Pages
+  Function. Routing is manual via `parts = path.split('/')`. Pattern:
+  `isAdminReq = parts[0] === 'admin'`; admin requests require header
+  `X-Organizer-Token === env.ORGANIZER_TOKEN` (one central check). Generic
+  key/value config lives in a **`settings`** table via `getSetting` /
+  `setSetting` helpers. The atomic slot claim is a conditional D1 UPDATE.
+- **`schema.sql`** — fresh-DB schema: `events` (incl. `channels` TEXT/JSON),
+  `sections`, `slots`, `notes`, `subscribers`, `settings(key,value)`.
+- **`migrations/`** — additive `ALTER TABLE` files for **already-deployed**
+  DBs (never re-run `schema.sql` on live data). Currently only
+  `0001_add_channels_to_events.sql`.
+- **`src/lib/api.ts`** — typed client. `req()` adds `X-Organizer-Token` when an
+  `organizerToken` is passed; public calls omit it.
+- **`src/App.tsx`** — routes. `AdminGate` guards `/admin/:token/*`;
+  `AccessGate` wraps the public landing pages `/c/:slug` and `/m/:token`.
+- **`src/components/AccessGate.tsx`** — member-login gate. Consults
+  `GET /api/access-config` first; if the master switch is OFF it renders
+  children immediately (no prompt); fails **open** on a config error (soft
+  gate by design). Username remembered in `localStorage['bfz_member']`.
+- **Pages:** `Home` (admin dashboard + list/calendar), `ChannelPage`,
+  `MembersPage`, `LandingPage`, `EventPage`, `EditorPage`, `BatchPage`,
+  `ChannelsPage` (members-link rotation + per-channel default types),
+  `MembersAdminPage` (access list + the **master switch** card),
+  `ProfilesPage`.
+- **`src/components/`** — `EventBrowser` (shared list/calendar+filters used by
+  Home/Channel/Members), `CalendarView` (reference-style stacked icon+name),
+  `EventCard`, `EventDetail`, `EventEditor`, `Header` (Bookfort Zone logo),
+  `Modal`/`Toast` (context + colocated hook), `TypesProvider`.
+- **`src/lib/`** — `eventTypes` (builtin + custom type registry),
+  `channels.ts` (the 2 public channel slugs/labels), `parseWhatsApp`,
+  `events`, `date`, `identity` (per-browser claim token), `whatsapp` export.
+- **`src/theme.ts`** — `C` colour tokens + `FONT`. Styling is mostly inline
+  `style={{...}}` using these tokens; match that convention.
+
+### Settings keys in use (all in the `settings` table, no migration each)
+`profiles`, `event_types`, `channel_config`, `member_token` (rotating
+members-link), `members` (access list JSON), `access_gate_enabled`
+(`'1'`/`''` — the master switch, **absent ⇒ disabled**), `webhook_url`.
+
+---
+
+## 6. Conventions / gotchas
+
+- **Commit + push to `claude/review-handover-prototype-Utzeo`.** Clear messages.
+- **ESLint is strict** (React 19 `react-hooks` rules). The repo is currently
+  clean — keep it so. Two patterns to follow:
+  - No impure calls in render → derive once with a lazy
+    `useState(() => …)` initializer (see `Home`/`EventBrowser` `dayAgo`).
+  - No synchronous `setState` in an effect → set initial state lazily and do
+    all effect `setState` inside async `.then`/`.catch` with an `alive`
+    guard (see `AccessGate`, `MembersPage`, `ChannelPage`). For
+    provider+hook files (`Modal`/`Toast`/`TypesProvider`) the hook export
+    keeps a targeted `// eslint-disable-next-line
+    react-refresh/only-export-components`.
+- Run `npm run build` **and** `npx eslint src ...` before committing.
+- Don't re-run `schema.sql` against a DB with real data — use `migrations/`.
+- Visibility model: members page shows ALL events; channel pages show events
+  whose `channels` array includes that slug; new events default members-only.
+- `/e/:id` detail pages are intentionally **not** gated (WhatsApp share links
+  must keep working) — the gate only covers the listing pages.
+- Mobile-first; keep calendar/list legible at ~375px.
+
+---
+
+## 7. Suggested first actions (verify what the cloud couldn't)
+
+1. Run §4, then with `wrangler pages dev` up, curl the newer endpoints:
+   - `GET /api/access-config` → `{"enabled":false}` (default).
+   - `PUT /api/admin/access-gate` `{"enabled":true}` with header
+     `X-Organizer-Token: demo-organizer-token` → `{"enabled":true}`; no
+     header → `401`.
+   - `PUT /api/admin/members` with a list incl. a duplicate + blank →
+     server de-dupes/cleans; `GET /api/access/<name>` case-insensitive.
+2. Click-through: `/c/reading` open by default; flip the master switch ON in
+   admin **會員**; revisit in a fresh browser → username prompt; a registered
+   name passes, an unknown one is rejected; flip OFF → open again.
+3. Eyeball the calendar (admin Home → 日曆, and a channel page) at desktop and
+   ~375px — stacked icon-over-name, `+N 更多`, orange weekend dates.
+4. Confirm the header shows `public/bookfort-zone-logo.png`.
+
+---
+
+## 8. Done vs. open
+
+**Done:** atomic sign-up; admin CRUD; WhatsApp paste→event + export; profiles;
+custom event types; batch creation; webhook notifications; 3-channel landing
+structure + per-event release; rotating members link; member access list +
+**master switch (default OFF)**; calendar redesign; logo.
+
+**Deferred / open (decide if you adopt):**
+- The browser **favicon** (`public/favicon.svg`) is still the old navy/yellow
+  「書」 mark — intentionally not swapped (the detailed logo is illegible at
+  16px). Make a simplified favicon if desired.
+- The member gate is **soft** security (username only, no password, fails
+  open). Fine for anti-nuisance; not real auth.
+- From the original handover: pre-event claim lockout, capacity-decrease
+  safety, section-deletion confirm, organizer-token rotation. Admin edit
+  replaces the whole event tree (a claim during an open edit can be
+  overwritten) — acceptable at this scale.
+- End-to-end live testing of the newest backend endpoints
+  (`access-config`/`access-gate`) was build+review only in the cloud — do the
+  real run locally (§7).
+
+---
+
+## 9. Deploy
+
+Follow `DEPLOY.md` end to end (Cloudflare free account → D1 → secret → live
+`*.pages.dev`). For an **existing** deployment, the only upgrade chore is the
+`migrations/` file for the `channels` column; the members list + gate switch
+need no migration. Post `/c/reading` & `/c/games` in the WhatsApp channels,
+`/m/<token>` in the members group, keep `/admin/<secret>` for the organizers.

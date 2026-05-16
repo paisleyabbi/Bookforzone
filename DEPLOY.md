@@ -16,9 +16,16 @@ Cloudflare's free tier. Expected traffic is tiny (~30 people/day).
 
 When done, the owner gets:
 
-- A public URL like `https://bookfort-events.pages.dev` to share with members.
+- Two public channel URLs to post in the WhatsApp channels —
+  `…/c/reading` (書識圈) and `…/c/games` (玩得書識) — plus a rotating
+  members link `…/m/<token>` (會員專頁, every event). The bare `/` is a
+  neutral landing on purpose; **don't share it**.
 - A secret admin URL `https://bookfort-events.pages.dev/admin/<SECRET>` for the
-  4 organizers to create/edit events.
+  4 organizers to create/edit events, release events to channels, mint the
+  members link, and manage member accounts.
+
+The member-login gate ships **disabled** (all pages open) so you can launch
+immediately; it can be switched on later from the admin 會員 page.
 
 Total cost: **$0** (optionally ~HK$80/year if they later attach a custom
 domain — out of scope here).
@@ -135,6 +142,20 @@ npx wrangler d1 execute bookfort-events --remote --file=schema.sql
 It should report several successful statements. If it complains the database
 doesn't exist, re-check step 4 (the `database_id` in `wrangler.toml`).
 
+> **Upgrading an existing deployment** (a DB created before the channels
+> feature): `schema.sql` only creates fresh tables — it will not add the new
+> `channels` column to an existing `events` table, so you'd hit
+> `D1_ERROR: no such column: channels`. Run the migration once instead:
+>
+> ```bash
+> npx wrangler d1 execute bookfort-events --remote \
+>   --file=migrations/0001_add_channels_to_events.sql
+> ```
+>
+> Re-running it is safe — a "duplicate column name" error just means it was
+> already applied. (The member-access list and gate switch use the existing
+> settings table and need **no** migration.)
+
 ---
 
 ## 6. Set the organizer secret (admin password)
@@ -188,16 +209,24 @@ secret is picked up.
    - If you see "管理員連結無效", the secret in the URL does not match the
      `ORGANIZER_TOKEN` secret — re-check step 6, redeploy, try again.
 2. Scroll to the bottom, click **重設示範資料** → **確定**. This loads 3 sample
-   events.
-3. Open the public URL `https://<your-site>.pages.dev/` in a second
-   browser/phone. You should see the same 3 events.
-4. Tap an event → tap an empty slot → type a name → 確認. Refresh the other
+   events (already released to channels for the demo).
+3. Open **頻道** in the admin page → click **重設連結（每月）** to mint the
+   first 會員專頁 link; copy the full `…/m/<token>` URL it shows.
+4. Open `https://<your-site>.pages.dev/c/reading` in a second browser/phone —
+   you should see the events released to 書識圈. The `…/m/<token>` link
+   shows every event. (The bare `/` is intentionally a neutral landing.)
+5. Tap an event → tap an empty slot → type a name → 確認. Refresh the other
    device within a few seconds: the claimed slot shows there too. This proves
    shared live data + no double-booking (the whole point of the app).
-5. To hand to organizers: give them the `/admin/<secret>` URL. To hand to
-   members: give them the plain `/` URL, or a specific event's
-   `/e/<id>` URL (there is a **複製連結** button on each event for this).
-6. (Optional) Notifications: in the admin page footer there is a
+6. To hand out: give organizers the `/admin/<secret>` URL; post
+   `…/c/reading` in the 書識圈 WhatsApp channel, `…/c/games` in 玩得書識,
+   and the monthly `…/m/<token>` link in the members group. Individual
+   events also have a **複製連結** button (`/e/<id>`) for WhatsApp.
+7. (Optional) Member-login gate: it is **OFF** by default (everyone can open
+   the pages). To require a username, open admin **會員** →
+   會員登入保護 → turn it on, and add usernames there (single or bulk
+   paste from a Google Form export). Leave OFF to launch openly.
+8. (Optional) Notifications: in the admin page footer there is a
    **通知 Webhook** field. Paste a Zapier/Make catch-hook or Telegram bot URL
    to receive `event_full` / `spot_opened` POSTs (payload shapes are in
    `README.md` → "Notifications webhook"). Leave blank to disable — everything
@@ -213,8 +242,15 @@ npx wrangler pages deploy dist --project-name=bookfort-events
 ```
 
 The database and secret persist across deploys — you do **not** repeat steps
-4–6. Only re-run `d1 execute --remote` if `schema.sql` itself changed (that
-would wipe data — avoid once real sign-ups exist).
+4–6. **Do not** re-run `d1 execute --remote --file=schema.sql` once real
+sign-ups exist (it recreates tables / wipes data). If a code change adds a
+schema change, apply the matching file in [`migrations/`](./migrations)
+instead (additive `ALTER TABLE`, safe on live data), e.g.:
+
+```bash
+npx wrangler d1 execute bookfort-events --remote \
+  --file=migrations/0001_add_channels_to_events.sql
+```
 
 ---
 
@@ -246,7 +282,12 @@ npx wrangler pages secret put ORGANIZER_TOKEN --project-name=bookfort-events
 npm run build
 npx wrangler pages deploy dist --project-name=bookfort-events
 #   -> open https://bookfort-events.pages.dev/admin/<secret>, click 重設示範資料
+#   -> 頻道 page: mint the /m/<token> members link
+# UPGRADING an existing DB only (not fresh deploys):
+#   npx wrangler d1 execute bookfort-events --remote \
+#     --file=migrations/0001_add_channels_to_events.sql
 ```
 
-Done — share the public URL with members and the `/admin/<secret>` URL with
+Done — post the `/c/reading` & `/c/games` links in the WhatsApp channels, the
+`/m/<token>` link in the members group, and give the `/admin/<secret>` URL to
 the 4 organizers.

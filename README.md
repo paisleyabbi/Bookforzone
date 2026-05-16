@@ -13,15 +13,28 @@ Stack: Vite + React + TypeScript · Cloudflare Pages Functions · Cloudflare D1
 - ✅ Prototype ported to a deployable full-stack app
 - ✅ Shared backend + atomic claim built and tested locally (20 concurrent
   requests → exactly 1 winner)
+- ✅ Channel structure shipped: 3 landing pages (書識圈 / 玩得書識 /
+  會員專頁) + per-event release; admin member-access gate **with a master
+  switch (OFF by default)**; calendar redesigned to the stacked
+  icon-over-name layout; header now uses the Bookfort Zone logo
 - ✅ Pushed to branch `claude/review-handover-prototype-Utzeo`
 - ⏳ **Next step: deploy to get the shareable link** — follow
   [`DEPLOY.md`](./DEPLOY.md) (free Cloudflare account, ~10 min, no prior
   context needed). Then pitch the 4 organizers.
 
+> Verification note: all features pass `npm run build` (tsc + vite) and
+> `eslint` clean. Live end-to-end checks were done locally early in
+> development; later backend changes that mirror already-verified handlers
+> were validated by build + code review because the cloud sandbox blocks the
+> `workerd` dev server (irrelevant on a normal local machine — see
+> [`HANDOVER.md`](./HANDOVER.md)).
+
 ## Docs
 
 - [`DEPLOY.md`](./DEPLOY.md) — step-by-step Cloudflare account setup → live URL
   (hand this to another agent or follow it yourself)
+- [`HANDOVER.md`](./HANDOVER.md) — context + pickup guide for a Claude Code
+  (or human) session continuing this project on a local machine
 - [`schema.sql`](./schema.sql) — D1 database schema (fresh DBs only)
 - [`migrations/`](./migrations) — run these against an **already-deployed**
   D1 DB after pulling new schema changes
@@ -37,15 +50,23 @@ Stack: Vite + React + TypeScript · Cloudflare Pages Functions · Cloudflare D1
   are members-only until the admin releases them — toggle in the editor's
   可見頻道 picker or one-tap on the admin event page. The 頻道 page also
   fine-tunes each channel's default types (pre-fills the picker by type)
-- **Member access gate**: all three landing pages require a unique username
-  the admin issued (one username works on all three; remembered per-browser
-  via `localStorage`). The admin **會員** page manages the access list — add
-  one (username + phone/IG/note), delete, multi-select bulk delete, or **bulk
-  import** by pasting a Google-Form/Sheets export (comma- or tab-separated,
-  header row auto-skipped, duplicate usernames de-duped case-insensitively).
+- **Member access gate + master switch**: an admin master switch
+  (`會員登入保護` on the **會員** page) controls whether the three landing
+  pages require a login. **Default = OFF** → app is fully open so it can launch
+  first; flip it **ON** later (e.g. if harassment starts) and visitors must
+  enter a unique username the admin issued (one username works on all three;
+  remembered per-browser via `localStorage`; the gate fails open on a config
+  error since it is a soft gate). The 會員 page also manages the access list —
+  add one (username + phone/IG/note), delete, multi-select bulk delete, or
+  **bulk import** by pasting a Google-Form/Sheets export (comma- or
+  tab-separated, header row auto-skipped, duplicate usernames de-duped
+  case-insensitively). Stored in the existing settings table — **no migration**.
   Note: `/e/<id>` detail links stay open so the WhatsApp share workflow keeps
   working — the gate covers the listing pages
-- Public event list + month calendar (9 event types, brand visuals)
+- Public event list + month calendar. The calendar event block matches the
+  supplied reference: a centered type-coloured icon row above the type name
+  (2-line clamp, no in-cell time); busy days show `+N 更多`; weekend dates in
+  orange. Header shows the Bookfort Zone logo (`public/bookfort-zone-logo.png`)
 - List filters (admin + participant): multi-select category toggle
   (讀書會 = 盲盒讀書會/靜靜品啡讀書會/English Book Club · 桌遊 = 盲盒
   BROAD-GAME/特色桌遊 · 劇本殺 = 劇本殺/短推理劇本殺 · 全部 clears;
@@ -166,7 +187,9 @@ Wrangler prints a `https://bookfort-events.pages.dev` URL. Don't share `/`
 members group (generate/rotate it on the admin 頻道 page). Keep
 `/admin/<your-secret>` for the 4 organizers (share it like a Wi-Fi password).
 After deploy, open the admin link once, click **重設示範資料** to load sample
-events, then open **頻道** to mint the first 會員專頁 link. See `DEPLOY.md` §10
+events, then open **頻道** to mint the first 會員專頁 link. The member-login
+gate ships **OFF** (pages open to anyone) — leave it off to launch; later turn
+it on from the admin **會員** page if you need it. See `DEPLOY.md` §10
 for troubleshooting.
 
 ## Notifications webhook
