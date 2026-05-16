@@ -8,6 +8,23 @@ create events from one admin link.
 Stack: Vite + React + TypeScript · Cloudflare Pages Functions · Cloudflare D1
 (SQLite) · Tailwind · lucide-react. Total hosting cost: **$0**.
 
+## Status
+
+- ✅ Prototype ported to a deployable full-stack app
+- ✅ Shared backend + atomic claim built and tested locally (20 concurrent
+  requests → exactly 1 winner)
+- ✅ Pushed to branch `claude/review-handover-prototype-Utzeo`
+- ⏳ **Next step: deploy to get the shareable link** — follow
+  [`DEPLOY.md`](./DEPLOY.md) (free Cloudflare account, ~10 min, no prior
+  context needed). Then pitch the 4 organizers.
+
+## Docs
+
+- [`DEPLOY.md`](./DEPLOY.md) — step-by-step Cloudflare account setup → live URL
+  (hand this to another agent or follow it yourself)
+- [`schema.sql`](./schema.sql) — D1 database schema
+- This file — overview, routes, local dev
+
 ## What works
 
 - Public event list + month calendar (9 event types, brand visuals)
@@ -42,23 +59,16 @@ npx wrangler pages dev dist --compatibility-date=2024-11-01
 The demo organizer token for local dev is `demo-organizer-token` (set in
 `wrangler.toml` `[vars]`).
 
-## Deploy a shareable link (Cloudflare, free, ~3 min)
+## Deploy a shareable link
 
-Requires a free Cloudflare account (`npx wrangler login` once).
+Full, beginner-safe instructions (create the Cloudflare account → D1 → secret →
+live `*.pages.dev` URL) are in **[`DEPLOY.md`](./DEPLOY.md)**. Condensed:
 
 ```bash
-# 1. Create the D1 database, then paste the returned database_id
-#    into wrangler.toml -> [[d1_databases]].database_id
-npx wrangler d1 create bookfort-events
-
-# 2. Apply the schema to the REMOTE database
+npx wrangler login
+npx wrangler d1 create bookfort-events            # paste id into wrangler.toml
 npx wrangler d1 execute bookfort-events --remote --file=schema.sql
-
-# 3. Set a real organizer secret (don't ship the demo one)
-#    Use a long random string; this is the admin "password".
-npx wrangler pages secret put ORGANIZER_TOKEN
-
-# 4. Build & deploy
+npx wrangler pages secret put ORGANIZER_TOKEN --project-name=bookfort-events
 npm run build
 npx wrangler pages deploy dist --project-name=bookfort-events
 ```
@@ -66,7 +76,8 @@ npx wrangler pages deploy dist --project-name=bookfort-events
 Wrangler prints a `https://bookfort-events.pages.dev` URL. Share `/` with
 participants; keep `/admin/<your-secret>` for the 4 organizers (share it like a
 Wi-Fi password). After deploy, open the admin link once and click
-**重設示範資料** to load sample events for the pitch.
+**重設示範資料** to load sample events for the pitch. See `DEPLOY.md` §10 for
+troubleshooting.
 
 ## Notes / open questions (from handover §9)
 
