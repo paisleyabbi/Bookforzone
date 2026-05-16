@@ -1,13 +1,12 @@
-export type EventType =
-  | 'bookclub'
-  | 'coffee'
-  | 'mystery_short'
-  | 'mystery_long'
-  | 'broadgame'
-  | 'boardgame'
-  | 'gathering'
-  | 'english'
-  | 'other';
+// Built-in keys plus any admin-defined custom type key.
+export type EventType = string;
+
+export type CustomEventType = {
+  key: string;
+  label: string;
+  color: string;
+  emoji: string;
+};
 
 export type Slot = {
   position: number;

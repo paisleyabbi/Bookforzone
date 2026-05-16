@@ -1,4 +1,4 @@
-import type { EventRecord, Profile } from '../types';
+import type { CustomEventType, EventRecord, Profile } from '../types';
 
 export class ApiError extends Error {
   status: number;
@@ -27,6 +27,15 @@ async function req<T>(
 
 export const api = {
   listEvents: () => req<EventRecord[]>('/api/events'),
+
+  getEventTypes: () => req<CustomEventType[]>('/api/event-types'),
+
+  saveEventTypes: (types: CustomEventType[], organizerToken: string) =>
+    req<CustomEventType[]>('/api/admin/event-types', {
+      method: 'PUT',
+      body: JSON.stringify({ types }),
+      organizerToken,
+    }),
 
   getEvent: (id: string) => req<EventRecord>(`/api/events/${id}`),
 

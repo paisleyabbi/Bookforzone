@@ -67,6 +67,10 @@ Stack: Vite + React + TypeScript · Cloudflare Pages Functions · Cloudflare D1
     「主持：X」 and `1)…N)` become the report list
   Both preview every event (title + date + per-section fill), allow dropping
   any, then 全部發佈 creates them in one request
+- Custom event types: admins add their own type (name + emoji + colour) in
+  the 設定檔 page; it persists server-side and immediately appears everywhere
+  the type is used — event list, calendar (chips + 類型一覽 legend), the
+  新增/編輯 and 設定檔 type pickers — for admins and participants alike
 - Admin-only **設定檔 (profiles)** page: presets for type / emoji / title /
   location / description / default sections + capacity + prefill. The editor
   has a profile picker with an explicit 套用 button; pasting a WhatsApp list

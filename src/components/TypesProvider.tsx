@@ -1,0 +1,66 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from 'react';
+import { api } from '../lib/api';
+import {
+  mergeTypes,
+  cfgOf,
+  BUILTIN_TYPES,
+  type TypeCfg,
+} from '../lib/eventTypes';
+import type { CustomEventType } from '../types';
+
+type Ctx = {
+  custom: CustomEventType[];
+  map: Record<string, TypeCfg>;
+  keys: string[];
+  cfg: (key: string) => TypeCfg;
+  reload: () => Promise<void>;
+};
+
+const TypesCtx = createContext<Ctx>({
+  custom: [],
+  map: BUILTIN_TYPES,
+  keys: Object.keys(BUILTIN_TYPES),
+  cfg: (k) => cfgOf(BUILTIN_TYPES, k),
+  reload: async () => {},
+});
+
+export const useTypes = () => useContext(TypesCtx);
+
+export function TypesProvider({ children }: { children: React.ReactNode }) {
+  const [custom, setCustom] = useState<CustomEventType[]>([]);
+
+  const reload = useCallback(async () => {
+    try {
+      const list = await api.getEventTypes();
+      setCustom(Array.isArray(list) ? list : []);
+    } catch {
+      setCustom([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
+  const { map, keys } = mergeTypes(custom);
+
+  return (
+    <TypesCtx.Provider
+      value={{
+        custom,
+        map,
+        keys,
+        cfg: (k: string) => cfgOf(map, k),
+        reload,
+      }}
+    >
+      {children}
+    </TypesCtx.Provider>
+  );
+}

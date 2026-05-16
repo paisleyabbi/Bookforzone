@@ -422,6 +422,18 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
 
   try {
     // ---------- public ----------
+    // GET /api/event-types  — admin-defined custom event types
+    if (!isAdminReq && parts[0] === 'event-types' && method === 'GET') {
+      const raw = await getSetting(env.DB, 'event_types');
+      let list: unknown = [];
+      try {
+        list = raw ? JSON.parse(raw) : [];
+      } catch {
+        list = [];
+      }
+      return json(Array.isArray(list) ? list : []);
+    }
+
     if (!isAdminReq && parts[0] === 'events') {
       // GET /api/events
       if (parts.length === 1 && method === 'GET') {
@@ -607,6 +619,30 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
             env.DB,
             'profiles',
             JSON.stringify(list.slice(0, 50)),
+          );
+          return json(list);
+        }
+      }
+
+      // GET/PUT /api/admin/event-types — custom event types
+      if (parts[1] === 'event-types') {
+        if (method === 'GET') {
+          const raw = await getSetting(env.DB, 'event_types');
+          let list: unknown = [];
+          try {
+            list = raw ? JSON.parse(raw) : [];
+          } catch {
+            list = [];
+          }
+          return json(Array.isArray(list) ? list : []);
+        }
+        if (method === 'PUT') {
+          const list = (body as { types?: unknown }).types;
+          if (!Array.isArray(list)) return err(400, '格式錯誤');
+          await setSetting(
+            env.DB,
+            'event_types',
+            JSON.stringify(list.slice(0, 40)),
           );
           return json(list);
         }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Check, ClipboardPaste, Eye } from 'lucide-react';
+import { ArrowLeft, Check, ClipboardPaste, Eye, Sparkles } from 'lucide-react';
 import { C, FONT } from '../theme';
-import { EVENT_TYPE_KEYS, EVENT_TYPES } from '../lib/eventTypes';
+import { useTypes } from './TypesProvider';
 import { makeSlots, uid } from '../lib/events';
 import { toLocalInputValue, fromLocalInputValue } from '../lib/date';
 import { parseWhatsApp } from '../lib/parseWhatsApp';
@@ -9,7 +9,7 @@ import { api } from '../lib/api';
 import { useToast } from './Toast';
 import { SectionsEditor } from './SectionsEditor';
 import { EventDetail } from './EventDetail';
-import type { EventRecord, EventType, Profile, Section } from '../types';
+import type { EventRecord, Profile, Section } from '../types';
 
 const cloneSections = (secs: Section[]): Section[] =>
   secs.map((s) => ({
@@ -31,6 +31,7 @@ export function EventEditor({
 }) {
   const isNew = !initial;
   const toast = useToast();
+  const { keys: typeKeys, map: typeMap } = useTypes();
   const [draft, setDraft] = useState<EventRecord>(() =>
     initial
       ? {
@@ -313,16 +314,14 @@ export function EventEditor({
         <div>
           <label style={labelStyle}>活動類型</label>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {EVENT_TYPE_KEYS.map((k) => {
-              const cfg = EVENT_TYPES[k];
-              const Icon = cfg.icon;
+            {typeKeys.map((k) => {
+              const cfg = typeMap[k];
+              const Icon = cfg.icon || Sparkles;
               const active = draft.type === k;
               return (
                 <button
                   key={k}
-                  onClick={() =>
-                    setDraft((d) => ({ ...d, type: k as EventType }))
-                  }
+                  onClick={() => setDraft((d) => ({ ...d, type: k }))}
                   className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs transition-all"
                   style={{
                     background: active ? cfg.color : C.card,
@@ -335,7 +334,13 @@ export function EventEditor({
                     fontWeight: active ? 700 : 500,
                   }}
                 >
-                  <Icon size={12} strokeWidth={2.5} />
+                  {cfg.emoji ? (
+                    <span style={{ fontSize: '13px', lineHeight: 1 }}>
+                      {cfg.emoji}
+                    </span>
+                  ) : (
+                    <Icon size={12} strokeWidth={2.5} />
+                  )}
                   {cfg.label}
                 </button>
               );

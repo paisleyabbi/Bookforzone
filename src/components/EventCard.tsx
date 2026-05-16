@@ -1,5 +1,5 @@
 import { C, FONT } from '../theme';
-import { typeCfg } from '../lib/eventTypes';
+import { useTypes } from './TypesProvider';
 import {
   totalFillCount,
   totalCapacity,
@@ -20,7 +20,8 @@ export function EventCard({
   const total = totalCapacity(ev);
   const pct = total > 0 ? (filled / total) * 100 : 0;
   const isFull = filled === total && total > 0;
-  const cfg = typeCfg(ev.type);
+  const { cfg: cfgOf } = useTypes();
+  const cfg = cfgOf(ev.type);
 
   return (
     <button

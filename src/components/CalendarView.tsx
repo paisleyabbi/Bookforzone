@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { C, FONT } from '../theme';
-import { EVENT_TYPE_KEYS, EVENT_TYPES, typeCfg } from '../lib/eventTypes';
+import { useTypes } from './TypesProvider';
 import { formatTimeOnly, sameDay, WEEKDAYS_EN } from '../lib/date';
 import type { EventRecord } from '../types';
 
@@ -15,6 +15,7 @@ export function CalendarView({
   currentMonth: Date;
   onMonthChange: (d: Date) => void;
 }) {
+  const { cfg: cfgOf, keys, map } = useTypes();
   const year = currentMonth.getFullYear();
   const month = currentMonth.getMonth();
   const firstOfMonth = new Date(year, month, 1);
@@ -212,8 +213,9 @@ export function CalendarView({
                 </div>
                 <div className="mt-1 space-y-0.5">
                   {dayEvents.slice(0, 2).map((ev) => {
-                    const cfg = typeCfg(ev.type);
-                    const Icon = cfg.icon;
+                    const cfg = cfgOf(ev.type);
+                    const Icon = cfg.icon || Sparkles;
+                    const glyph = ev.emoji || cfg.emoji || '';
                     return (
                       <button
                         key={ev.id}
@@ -221,9 +223,9 @@ export function CalendarView({
                         className="w-full flex items-center gap-1 px-1 py-0.5 text-left transition-all hover:opacity-80"
                         style={{ background: cfg.color, borderRadius: '2px' }}
                       >
-                        {ev.emoji ? (
+                        {glyph ? (
                           <span style={{ fontSize: '9px', lineHeight: 1 }}>
-                            {ev.emoji}
+                            {glyph}
                           </span>
                         ) : (
                           <Icon size={9} color="white" strokeWidth={2.5} />
@@ -284,9 +286,11 @@ export function CalendarView({
           <Sparkles size={11} /> 活動類型一覽
         </div>
         <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
-          {EVENT_TYPE_KEYS.filter((k) => k !== 'other').map((k) => {
-            const cfg = EVENT_TYPES[k];
-            const Icon = cfg.icon;
+          {keys
+            .filter((k) => k !== 'other')
+            .map((k) => {
+            const cfg = map[k];
+            const Icon = cfg.icon || Sparkles;
             return (
               <div key={k} className="flex items-center gap-1.5">
                 <div
@@ -298,7 +302,13 @@ export function CalendarView({
                     borderRadius: '3px',
                   }}
                 >
-                  <Icon size={10} color="white" strokeWidth={2.5} />
+                  {cfg.emoji ? (
+                    <span style={{ fontSize: '10px', lineHeight: 1 }}>
+                      {cfg.emoji}
+                    </span>
+                  ) : (
+                    <Icon size={10} color="white" strokeWidth={2.5} />
+                  )}
                 </div>
                 <span
                   style={{

@@ -1,5 +1,6 @@
+import { Sparkles } from 'lucide-react';
 import { C, FONT } from '../theme';
-import { typeCfg } from '../lib/eventTypes';
+import { useTypes } from './TypesProvider';
 
 export function YellowHighlight({ children }: { children: React.ReactNode }) {
   return (
@@ -24,8 +25,10 @@ export function TypeBadge({
   emoji?: string;
   size?: 'sm' | 'lg';
 }) {
-  const cfg = typeCfg(type);
-  const Icon = cfg.icon;
+  const { cfg: cfgOf } = useTypes();
+  const cfg = cfgOf(type);
+  const Icon = cfg.icon || Sparkles;
+  const glyph = emoji || cfg.emoji || '';
   const dims =
     size === 'lg'
       ? { box: '36px', icon: 18, text: '13px', emoji: '20px' }
@@ -42,8 +45,8 @@ export function TypeBadge({
           borderRadius: '4px',
         }}
       >
-        {emoji ? (
-          <span style={{ fontSize: dims.emoji, lineHeight: 1 }}>{emoji}</span>
+        {glyph ? (
+          <span style={{ fontSize: dims.emoji, lineHeight: 1 }}>{glyph}</span>
         ) : (
           <Icon size={dims.icon} strokeWidth={2.25} />
         )}
