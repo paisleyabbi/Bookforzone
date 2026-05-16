@@ -50,7 +50,15 @@ Stack: Vite + React + TypeScript · Cloudflare Pages Functions · Cloudflare D1
   POSTs `event_full` when an event fills, and `spot_opened` (with the waitlist
   contacts) when a spot frees up in a previously-full event. Participants can
   leave a contact ("通知我有位") on full events — one-shot waitlist, no accounts
-- Confirmation popup on reserve / opt-out (shows event title, time, the name)
+- In-page confirmation modals (consistent UI; no browser popups) on reserve /
+  opt-out (shows event title, time, the name), delete, and profile save/delete
+- Admin editor: 2-step publish (儲存 → 預覽 → 確認發佈), expanded prefill list,
+  mobile-friendly layout (stacked date fields, no 名額 overflow)
+- Admin-only **設定檔 (profiles)** page: presets for type / emoji / title /
+  location / description / default sections + capacity + prefill. The editor
+  has a profile picker with an explicit 套用 button; pasting a WhatsApp list
+  afterwards only overwrites timing + the participant list (keeps the
+  profile's type/emoji/title/location/description)
 - List view weekday shown as 星期一 / 星期四 / 星期六 (HK-friendly)
 - "複製成 WhatsApp" button: exports the event back to a WhatsApp-style post
   (title / 地點 / 時間 / details / continuous numbered list) so organizers can

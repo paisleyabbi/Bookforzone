@@ -18,12 +18,14 @@ import { formatEventTime } from '../lib/date';
 import { TypeBadge, DescriptionText } from './common';
 import { SlotRow } from './SlotRow';
 import { NotesSection } from './NotesSection';
+import { useModal } from './Modal';
 import type { EventRecord } from '../types';
 
 export function EventDetail({
   ev,
   userToken,
   isAdmin,
+  previewMode = false,
   onBack,
   onClaim,
   onUnclaim,
@@ -34,10 +36,12 @@ export function EventDetail({
   onEdit,
   onDelete,
   onSubscribe,
+  onPublish,
 }: {
   ev: EventRecord;
   userToken: string;
   isAdmin: boolean;
+  previewMode?: boolean;
   onBack: () => void;
   onClaim: (sectionId: string, position: number, name: string) => Promise<void>;
   onUnclaim: (sectionId: string, position: number) => void;
@@ -48,7 +52,9 @@ export function EventDetail({
   onEdit: () => void;
   onDelete: () => void;
   onSubscribe: (contact: string) => Promise<void>;
+  onPublish?: () => void;
 }) {
+  const modal = useModal();
   const filled = totalFillCount(ev);
   const total = totalCapacity(ev);
   const isFull = total > 0 && filled >= total;
@@ -95,85 +101,130 @@ export function EventDetail({
     setTimeout(() => setCopiedWa(false), 1800);
   };
 
+  const confirmDelete = async () => {
+    const ok = await modal({
+      title: '刪除此活動？',
+      lines: [`「${ev.title || '(未命名)'}」會被永久刪除。`],
+      confirmText: '刪除',
+      danger: true,
+    });
+    if (ok) onDelete();
+  };
+
   return (
     <div>
-      <div className="flex items-center justify-between mb-5">
-        <button
-          onClick={onBack}
-          className="flex items-center gap-1.5 text-sm py-1"
-          style={{ color: C.navy, fontFamily: FONT.body, fontWeight: 700 }}
-        >
-          <ArrowLeft size={16} /> 返回
-        </button>
-        <div className="flex items-center gap-2">
+      {previewMode ? (
+        <div className="flex items-center justify-between mb-5 gap-2">
           <button
-            onClick={copyLink}
-            className="flex items-center gap-1 text-sm px-3 py-1.5"
+            onClick={onBack}
+            className="flex items-center gap-1.5 text-sm py-1"
+            style={{ color: C.navy, fontFamily: FONT.body, fontWeight: 700 }}
+          >
+            <ArrowLeft size={16} /> 返回編輯
+          </button>
+          <span
+            className="text-xs px-2 py-1"
             style={{
-              color: copied ? C.green : C.navy,
+              background: C.yellow,
+              color: C.ink,
+              borderRadius: '3px',
+              fontFamily: FONT.body,
+              fontWeight: 800,
+            }}
+          >
+            預覽 — 未發佈
+          </span>
+          <button
+            onClick={onPublish}
+            className="flex items-center gap-1 text-sm px-4 py-1.5"
+            style={{
+              background: C.navy,
+              color: 'white',
               fontFamily: FONT.body,
               fontWeight: 700,
-              border: `1px solid ${C.navy}33`,
               borderRadius: '4px',
-              background: C.card,
             }}
-            title="複製活動連結，貼去 WhatsApp"
           >
-            {copied ? <Check size={14} /> : <Link2 size={14} />}
-            {copied ? '已複製' : '複製連結'}
+            <Check size={14} /> 確認發佈
           </button>
-          <button
-            onClick={copyWhatsApp}
-            className="flex items-center gap-1 text-sm px-3 py-1.5"
-            style={{
-              color: copiedWa ? C.green : C.navy,
-              fontFamily: FONT.body,
-              fontWeight: 700,
-              border: `1px solid ${C.navy}33`,
-              borderRadius: '4px',
-              background: C.card,
-            }}
-            title="複製成 WhatsApp 訊息格式"
-          >
-            {copiedWa ? <Check size={14} /> : <MessageSquare size={14} />}
-            {copiedWa ? '已複製' : '複製成 WhatsApp'}
-          </button>
-          {isAdmin && (
-            <>
-              <button
-                onClick={onEdit}
-                className="flex items-center gap-1 text-sm px-3 py-1.5"
-                style={{
-                  color: C.navy,
-                  fontFamily: FONT.body,
-                  fontWeight: 700,
-                  border: `1px solid ${C.navy}33`,
-                  borderRadius: '4px',
-                  background: C.card,
-                }}
-              >
-                <Edit3 size={14} /> 編輯
-              </button>
-              <button
-                onClick={() => {
-                  if (confirm('確定刪除此活動?')) onDelete();
-                }}
-                className="flex items-center gap-1 text-sm px-3 py-1.5"
-                style={{
-                  color: C.red,
-                  fontFamily: FONT.body,
-                  fontWeight: 700,
-                  border: `1px solid ${C.red}33`,
-                  borderRadius: '4px',
-                  background: C.card,
-                }}
-              >
-                <Trash2 size={14} /> 刪除
-              </button>
-            </>
-          )}
         </div>
-      </div>
+      ) : (
+        <div className="flex items-center justify-between mb-5 gap-2 flex-wrap">
+          <button
+            onClick={onBack}
+            className="flex items-center gap-1.5 text-sm py-1"
+            style={{ color: C.navy, fontFamily: FONT.body, fontWeight: 700 }}
+          >
+            <ArrowLeft size={16} /> 返回
+          </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              onClick={copyLink}
+              className="flex items-center gap-1 text-sm px-3 py-1.5"
+              style={{
+                color: copied ? C.green : C.navy,
+                fontFamily: FONT.body,
+                fontWeight: 700,
+                border: `1px solid ${C.navy}33`,
+                borderRadius: '4px',
+                background: C.card,
+              }}
+              title="複製活動連結，貼去 WhatsApp"
+            >
+              {copied ? <Check size={14} /> : <Link2 size={14} />}
+              {copied ? '已複製' : '複製連結'}
+            </button>
+            <button
+              onClick={copyWhatsApp}
+              className="flex items-center gap-1 text-sm px-3 py-1.5"
+              style={{
+                color: copiedWa ? C.green : C.navy,
+                fontFamily: FONT.body,
+                fontWeight: 700,
+                border: `1px solid ${C.navy}33`,
+                borderRadius: '4px',
+                background: C.card,
+              }}
+              title="複製成 WhatsApp 訊息格式"
+            >
+              {copiedWa ? <Check size={14} /> : <MessageSquare size={14} />}
+              {copiedWa ? '已複製' : '複製成 WhatsApp'}
+            </button>
+            {isAdmin && (
+              <>
+                <button
+                  onClick={onEdit}
+                  className="flex items-center gap-1 text-sm px-3 py-1.5"
+                  style={{
+                    color: C.navy,
+                    fontFamily: FONT.body,
+                    fontWeight: 700,
+                    border: `1px solid ${C.navy}33`,
+                    borderRadius: '4px',
+                    background: C.card,
+                  }}
+                >
+                  <Edit3 size={14} /> 編輯
+                </button>
+                <button
+                  onClick={confirmDelete}
+                  className="flex items-center gap-1 text-sm px-3 py-1.5"
+                  style={{
+                    color: C.red,
+                    fontFamily: FONT.body,
+                    fontWeight: 700,
+                    border: `1px solid ${C.red}33`,
+                    borderRadius: '4px',
+                    background: C.card,
+                  }}
+                >
+                  <Trash2 size={14} /> 刪除
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       <div
         style={{
@@ -263,6 +314,7 @@ export function EventDetail({
                       isMine={slot.claimerToken === userToken}
                       eventTitle={ev.title || '(未命名)'}
                       eventWhen={formatEventTime(ev.startAt, ev.endAt)}
+                      readOnly={previewMode}
                       onClaim={(name) => onClaim(sec.id, slot.position, name)}
                       onUnclaim={() => onUnclaim(sec.id, slot.position)}
                       onAdminClear={() => onAdminClear(sec.id, slot.position)}
@@ -273,7 +325,7 @@ export function EventDetail({
             );
           })}
 
-          {isFull && (
+          {!previewMode && isFull && (
             <div
               style={{
                 background: C.yellowBg,
@@ -355,14 +407,16 @@ export function EventDetail({
             </div>
           )}
 
-          <NotesSection
-            notes={ev.notes || []}
-            userToken={userToken}
-            isAdmin={isAdmin}
-            onAdd={onAddNote}
-            onRemove={onRemoveNote}
-            onAdminClear={onAdminClearNote}
-          />
+          {!previewMode && (
+            <NotesSection
+              notes={ev.notes || []}
+              userToken={userToken}
+              isAdmin={isAdmin}
+              onAdd={onAddNote}
+              onRemove={onRemoveNote}
+              onAdminClear={onAdminClearNote}
+            />
+          )}
         </div>
       </div>
     </div>

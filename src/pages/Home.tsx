@@ -7,6 +7,7 @@ import {
   BookOpen,
   AlertCircle,
   RotateCcw,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { C, FONT } from '../theme';
 import { api } from '../lib/api';
@@ -161,19 +162,35 @@ export function Home({ admin }: { admin: boolean }) {
                   </button>
                 </div>
                 {admin && (
-                  <button
-                    onClick={() => nav(`${base}/new`)}
-                    className="flex items-center gap-1 text-xs px-2.5 py-1.5"
-                    style={{
-                      background: C.navy,
-                      color: 'white',
-                      borderRadius: '4px',
-                      fontFamily: FONT.body,
-                      fontWeight: 700,
-                    }}
-                  >
-                    <Plus size={13} /> 新增
-                  </button>
+                  <>
+                    <button
+                      onClick={() => nav(`${base}/profiles`)}
+                      className="flex items-center gap-1 text-xs px-2.5 py-1.5"
+                      style={{
+                        color: C.navy,
+                        background: C.card,
+                        border: `1px solid ${C.navy}33`,
+                        borderRadius: '4px',
+                        fontFamily: FONT.body,
+                        fontWeight: 700,
+                      }}
+                    >
+                      <SlidersHorizontal size={13} /> 設定檔
+                    </button>
+                    <button
+                      onClick={() => nav(`${base}/new`)}
+                      className="flex items-center gap-1 text-xs px-2.5 py-1.5"
+                      style={{
+                        background: C.navy,
+                        color: 'white',
+                        borderRadius: '4px',
+                        fontFamily: FONT.body,
+                        fontWeight: 700,
+                      }}
+                    >
+                      <Plus size={13} /> 新增
+                    </button>
+                  </>
                 )}
               </div>
             </div>

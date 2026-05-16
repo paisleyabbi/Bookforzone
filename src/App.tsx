@@ -10,10 +10,12 @@ import { C, FONT } from './theme';
 import { api } from './lib/api';
 import { storeOrganizerToken } from './lib/identity';
 import { ToastProvider } from './components/Toast';
+import { ModalProvider } from './components/Modal';
 import { Header } from './components/Header';
 import { Home } from './pages/Home';
 import { EventPage } from './pages/EventPage';
 import { EditorPage } from './pages/EditorPage';
+import { ProfilesPage } from './pages/ProfilesPage';
 
 function AdminGate({ children }: { children: React.ReactNode }) {
   const { token } = useParams();
@@ -72,45 +74,55 @@ export default function App() {
   return (
     <BrowserRouter>
       <ToastProvider>
-        <Routes>
-          <Route path="/" element={<Home admin={false} />} />
-          <Route path="/e/:id" element={<EventPage admin={false} />} />
+        <ModalProvider>
+          <Routes>
+            <Route path="/" element={<Home admin={false} />} />
+            <Route path="/e/:id" element={<EventPage admin={false} />} />
 
-          <Route
-            path="/admin/:token"
-            element={
-              <AdminGate>
-                <Home admin />
-              </AdminGate>
-            }
-          />
-          <Route
-            path="/admin/:token/new"
-            element={
-              <AdminGate>
-                <EditorPage />
-              </AdminGate>
-            }
-          />
-          <Route
-            path="/admin/:token/e/:id"
-            element={
-              <AdminGate>
-                <EventPage admin />
-              </AdminGate>
-            }
-          />
-          <Route
-            path="/admin/:token/e/:id/edit"
-            element={
-              <AdminGate>
-                <EditorPage />
-              </AdminGate>
-            }
-          />
+            <Route
+              path="/admin/:token"
+              element={
+                <AdminGate>
+                  <Home admin />
+                </AdminGate>
+              }
+            />
+            <Route
+              path="/admin/:token/profiles"
+              element={
+                <AdminGate>
+                  <ProfilesPage />
+                </AdminGate>
+              }
+            />
+            <Route
+              path="/admin/:token/new"
+              element={
+                <AdminGate>
+                  <EditorPage />
+                </AdminGate>
+              }
+            />
+            <Route
+              path="/admin/:token/e/:id"
+              element={
+                <AdminGate>
+                  <EventPage admin />
+                </AdminGate>
+              }
+            />
+            <Route
+              path="/admin/:token/e/:id/edit"
+              element={
+                <AdminGate>
+                  <EditorPage />
+                </AdminGate>
+              }
+            />
 
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </ModalProvider>
       </ToastProvider>
     </BrowserRouter>
   );

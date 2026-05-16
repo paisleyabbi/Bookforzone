@@ -30,6 +30,7 @@ export type Profile = {
   description: string;
   type: EventType;
   emoji: string;
+  sections: Section[];
 };
 
 export type Note = {

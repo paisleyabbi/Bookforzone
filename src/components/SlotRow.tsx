@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { C, FONT } from '../theme';
+import { useModal } from './Modal';
 import type { Slot } from '../types';
 
 export function SlotRow({
@@ -9,6 +10,7 @@ export function SlotRow({
   isMine,
   eventTitle,
   eventWhen,
+  readOnly = false,
   onClaim,
   onUnclaim,
   onAdminClear,
@@ -18,10 +20,12 @@ export function SlotRow({
   isMine: boolean;
   eventTitle: string;
   eventWhen: string;
+  readOnly?: boolean;
   onClaim: (name: string) => Promise<void>;
   onUnclaim: () => void;
   onAdminClear: () => void;
 }) {
+  const modal = useModal();
   const [editing, setEditing] = useState(false);
   const [val, setVal] = useState('');
   const [busy, setBusy] = useState(false);
@@ -38,9 +42,11 @@ export function SlotRow({
       setVal('');
       return;
     }
-    const ok = window.confirm(
-      `確認報名？\n\n活動：${eventTitle}\n時間：${eventWhen}\n名字：${v}`,
-    );
+    const ok = await modal({
+      title: '確認報名？',
+      lines: [`活動：${eventTitle}`, `時間：${eventWhen}`, `名字：${v}`],
+      confirmText: '確認報名',
+    });
     if (!ok) return;
     setBusy(true);
     try {
@@ -53,6 +59,47 @@ export function SlotRow({
       setBusy(false);
     }
   };
+
+  const confirmUnclaim = async () => {
+    const ok = await modal({
+      title: '確認取消報名？',
+      lines: [
+        `活動：${eventTitle}`,
+        `時間：${eventWhen}`,
+        `名字：${slot.claimedBy}`,
+      ],
+      confirmText: '取消報名',
+      danger: true,
+    });
+    if (ok) onUnclaim();
+  };
+
+  // Read-only (preview) rendering.
+  if (readOnly) {
+    return (
+      <div
+        className="flex items-center gap-3 py-2 px-3"
+        style={{ borderRadius: '5px' }}
+      >
+        <span
+          className="text-sm tabular-nums"
+          style={{ width: '22px', color: C.muted, fontFamily: FONT.body }}
+        >
+          {slot.position})
+        </span>
+        <span
+          className="flex-1"
+          style={{
+            color: slot.claimedBy ? C.ink : C.muted,
+            fontFamily: FONT.body,
+            fontSize: '15px',
+          }}
+        >
+          {slot.claimedBy || '（空位）'}
+        </span>
+      </div>
+    );
+  }
 
   if (editing) {
     return (
@@ -88,7 +135,7 @@ export function SlotRow({
             }
           }}
           placeholder="例：Mason 唔食"
-          className="flex-1 px-2 py-1 text-sm focus:outline-none"
+          className="flex-1 min-w-0 px-2 py-1 text-sm focus:outline-none"
           style={{
             background: 'white',
             border: `1px solid ${C.border}`,
@@ -100,7 +147,7 @@ export function SlotRow({
         <button
           onClick={submit}
           disabled={busy}
-          className="px-3 py-1 text-sm"
+          className="px-3 py-1 text-sm shrink-0"
           style={{
             background: C.navy,
             color: 'white',
@@ -117,7 +164,7 @@ export function SlotRow({
             setEditing(false);
             setVal('');
           }}
-          className="text-sm px-1"
+          className="text-sm px-1 shrink-0"
           style={{ color: C.muted, fontFamily: FONT.body }}
         >
           取消
@@ -175,14 +222,7 @@ export function SlotRow({
         </span>
         {isMine && (
           <button
-            onClick={() => {
-              if (
-                window.confirm(
-                  `確認取消報名？\n\n活動：${eventTitle}\n時間：${eventWhen}\n名字：${slot.claimedBy}`,
-                )
-              )
-                onUnclaim();
-            }}
+            onClick={confirmUnclaim}
             title="取消報名"
             className="opacity-60 hover:opacity-100"
             style={{ color: C.navy }}
