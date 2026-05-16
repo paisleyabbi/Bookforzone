@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
 } from 'react';
 import { api } from '../lib/api';
@@ -62,19 +63,12 @@ export function TypesProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const { map, keys } = mergeTypes(custom);
-
-  return (
-    <TypesCtx.Provider
-      value={{
-        custom,
-        map,
-        keys,
-        cfg: (k: string) => cfgOf(map, k),
-        reload,
-      }}
-    >
-      {children}
-    </TypesCtx.Provider>
+  const { map, keys } = useMemo(() => mergeTypes(custom), [custom]);
+  const cfg = useCallback((k: string) => cfgOf(map, k), [map]);
+  const value = useMemo(
+    () => ({ custom, map, keys, cfg, reload }),
+    [custom, map, keys, cfg, reload],
   );
+
+  return <TypesCtx.Provider value={value}>{children}</TypesCtx.Provider>;
 }

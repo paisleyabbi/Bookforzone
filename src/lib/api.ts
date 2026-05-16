@@ -24,9 +24,21 @@ async function req<T>(
   if (organizerToken) headers.set('X-Organizer-Token', organizerToken);
   const res = await fetch(path, { ...init, headers });
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
+  let data: unknown;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    // Non-JSON body (proxy 5xx HTML, crash page, etc.) — keep the HTTP
+    // status meaningful instead of leaking a SyntaxError to callers.
+    if (!res.ok) throw new ApiError(res.status, res.statusText);
+    throw new ApiError(res.status, 'invalid server response');
+  }
   if (!res.ok) {
-    throw new ApiError(res.status, (data && data.error) || res.statusText);
+    const errMsg =
+      (data && typeof data === 'object' && 'error' in data
+        ? String((data as { error?: unknown }).error || '')
+        : '') || res.statusText;
+    throw new ApiError(res.status, errMsg);
   }
   return data as T;
 }

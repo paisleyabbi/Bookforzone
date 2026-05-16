@@ -137,16 +137,24 @@ export function Home({ admin }: { admin: boolean }) {
     setBulkBusy(true);
     try {
       const targets = events.filter((e) => selected.has(e.id));
-      await Promise.all(
+      const results = await Promise.allSettled(
         targets.map((e) =>
           api.setEventChannels(e.id, mut(e.channels || []), token),
         ),
       );
-      setEvents(await api.listEvents());
-      toast(`已更新 ${targets.length} 個活動：${label}`);
+      const failed = results.filter((r) => r.status === 'rejected').length;
+      try {
+        setEvents(await api.listEvents());
+      } catch {
+        /* keep the (now possibly stale) list; user can refresh */
+      }
+      toast(
+        failed === 0
+          ? `已更新 ${targets.length} 個活動：${label}`
+          : `已更新 ${targets.length - failed} 個、失敗 ${failed} 個`,
+        failed === 0 ? 'info' : 'error',
+      );
       exitSelect();
-    } catch (err) {
-      toast(err instanceof Error ? err.message : '更新失敗', 'error');
     } finally {
       setBulkBusy(false);
     }
@@ -163,12 +171,22 @@ export function Home({ admin }: { admin: boolean }) {
     setBulkBusy(true);
     try {
       const ids = [...selected];
-      await Promise.all(ids.map((id) => api.deleteEvent(id, token)));
-      setEvents(await api.listEvents());
-      toast(`已刪除 ${ids.length} 個活動`);
+      const results = await Promise.allSettled(
+        ids.map((id) => api.deleteEvent(id, token)),
+      );
+      const failed = results.filter((r) => r.status === 'rejected').length;
+      try {
+        setEvents(await api.listEvents());
+      } catch {
+        /* keep the (now possibly stale) list; user can refresh */
+      }
+      toast(
+        failed === 0
+          ? `已刪除 ${ids.length} 個活動`
+          : `已刪除 ${ids.length - failed} 個、失敗 ${failed} 個`,
+        failed === 0 ? 'info' : 'error',
+      );
       exitSelect();
-    } catch (err) {
-      toast(err instanceof Error ? err.message : '刪除失敗', 'error');
     } finally {
       setBulkBusy(false);
     }
