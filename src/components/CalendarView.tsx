@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { C, FONT } from '../theme';
 import { useTypes } from './TypesProvider';
-import { formatTimeOnly, sameDay, WEEKDAYS_EN } from '../lib/date';
+import { formatTimeOnly, sameDay, WEEKDAYS } from '../lib/date';
 import type { EventRecord } from '../types';
 
 export function CalendarView({
@@ -153,7 +153,7 @@ export function CalendarView({
         }}
       >
         <div className="grid grid-cols-7" style={{ background: C.navy }}>
-          {WEEKDAYS_EN.map((w, i) => (
+          {WEEKDAYS.map((w, i) => (
             <div
               key={w}
               className="text-center py-2"
