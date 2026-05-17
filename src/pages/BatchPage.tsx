@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ClipboardPaste, X, Check } from 'lucide-react';
 import { C, FONT } from '../theme';
@@ -8,11 +8,19 @@ import {
   parseWhatsAppBoardgameBatch,
 } from '../lib/parseWhatsApp';
 import { formatEventTime } from '../lib/date';
-import { sectionFillCount } from '../lib/events';
+import { sectionFillCount, totalFillCount } from '../lib/events';
 import { useToast } from '../components/Toast';
 import { useModal } from '../components/Modal';
 import { Header } from '../components/Header';
 import type { EventRecord } from '../types';
+
+// An event is "the same" if it has the same 活動名稱 and starts at the same
+// instant — a re-paste of that post then refreshes its 報名名單 instead of
+// creating a duplicate.
+const keyOf = (title?: string, startAt?: string) => {
+  const t = new Date(startAt || '').getTime();
+  return `${(title || '').trim()}|${Number.isNaN(t) ? 'x' : t}`;
+};
 
 export function BatchPage() {
   const { token } = useParams();
@@ -24,6 +32,26 @@ export function BatchPage() {
   const [events, setEvents] = useState<Partial<EventRecord>[]>([]);
   const [parsed, setParsed] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [existing, setExisting] = useState<EventRecord[]>([]);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .listEvents()
+      .then((all) => alive && setExisting(all))
+      .catch(() => alive && setExisting([]))
+      .finally(() => alive && setLoaded(true));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const existingByKey = useMemo(() => {
+    const m = new Map<string, EventRecord>();
+    existing.forEach((e) => m.set(keyOf(e.title, e.startAt), e));
+    return m;
+  }, [existing]);
 
   const doParse = () => {
     if (!raw.trim()) return;
@@ -48,16 +76,73 @@ export function BatchPage() {
 
   const publishAll = async () => {
     if (events.length === 0 || !token) return;
+
+    const toCreate: Partial<EventRecord>[] = [];
+    const toUpdate: { parsed: Partial<EventRecord>; target: EventRecord }[] =
+      [];
+    events.forEach((ev) => {
+      const target = existingByKey.get(keyOf(ev.title, ev.startAt));
+      if (target) toUpdate.push({ parsed: ev, target });
+      else toCreate.push(ev);
+    });
+
+    const lines: string[] = [];
+    if (toUpdate.length) {
+      lines.push(
+        `以下 ${toUpdate.length} 個活動已存在，將會覆寫其報名名單：`,
+      );
+      toUpdate.forEach(({ target }) =>
+        lines.push(
+          `• ${target.title}（${formatEventTime(
+            target.startAt,
+            target.endAt,
+          )}）— 現有 ${totalFillCount(target)} 人`,
+        ),
+      );
+    }
+    if (toCreate.length)
+      lines.push(`會新增 ${toCreate.length} 個全新活動，即時公開。`);
+
     const ok = await modal({
-      title: '確認批量發佈？',
-      lines: [`會建立 ${events.length} 個活動，全部即時公開。`],
-      confirmText: `發佈 ${events.length} 個`,
+      title: toUpdate.length ? '確認更新／新增？' : '確認批量發佈？',
+      lines,
+      confirmText: toUpdate.length
+        ? `確認（新增 ${toCreate.length}、更新 ${toUpdate.length}）`
+        : `發佈 ${toCreate.length} 個`,
+      danger: toUpdate.length > 0,
     });
     if (!ok) return;
+
     setPublishing(true);
     try {
-      const r = await api.createEventsBatch(events, token);
-      toast(`已建立 ${r.created} 個活動`);
+      let created = 0;
+      if (toCreate.length) {
+        const r = await api.createEventsBatch(toCreate, token);
+        created = r.created;
+      }
+      let updated = 0;
+      let failed = 0;
+      if (toUpdate.length) {
+        const results = await Promise.allSettled(
+          toUpdate.map(({ parsed: p, target }) =>
+            api.updateEvent(
+              { ...target, sections: p.sections ?? target.sections },
+              token,
+            ),
+          ),
+        );
+        results.forEach((r) =>
+          r.status === 'fulfilled' ? (updated += 1) : (failed += 1),
+        );
+      }
+      const summary: string[] = [];
+      if (created) summary.push(`已建立 ${created} 個`);
+      if (updated) summary.push(`更新 ${updated} 個名單`);
+      if (failed) summary.push(`${failed} 個失敗`);
+      toast(
+        summary.join('，') || '冇任何變更',
+        failed ? 'error' : undefined,
+      );
       nav(`/admin/${token}`);
     } catch (err) {
       toast(err instanceof Error ? err.message : '建立失敗', 'error');
@@ -219,6 +304,7 @@ export function BatchPage() {
                   >
                     <div className="flex-1 min-w-0">
                       <div
+                        className="flex items-center gap-1.5 flex-wrap"
                         style={{
                           fontFamily: FONT.body,
                           color: C.ink,
@@ -226,8 +312,40 @@ export function BatchPage() {
                           fontSize: '14px',
                         }}
                       >
-                        {ev.emoji ? `${ev.emoji} ` : ''}
-                        {ev.title || '(未命名)'}
+                        <span>
+                          {ev.emoji ? `${ev.emoji} ` : ''}
+                          {ev.title || '(未命名)'}
+                        </span>
+                        {loaded &&
+                          (existingByKey.has(
+                            keyOf(ev.title, ev.startAt),
+                          ) ? (
+                            <span
+                              className="px-1.5 py-0.5 shrink-0"
+                              style={{
+                                background: C.yellow,
+                                color: C.ink,
+                                borderRadius: '3px',
+                                fontSize: '10px',
+                                fontWeight: 800,
+                              }}
+                            >
+                              更新名單
+                            </span>
+                          ) : (
+                            <span
+                              className="px-1.5 py-0.5 shrink-0"
+                              style={{
+                                background: `${C.navy}14`,
+                                color: C.navy,
+                                borderRadius: '3px',
+                                fontSize: '10px',
+                                fontWeight: 800,
+                              }}
+                            >
+                              新活動
+                            </span>
+                          ))}
                       </div>
                       <div
                         className="text-xs mt-0.5"
