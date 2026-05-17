@@ -27,19 +27,8 @@ import { Header } from '../components/Header';
 import { YellowHighlight } from '../components/common';
 import { EventCard } from '../components/EventCard';
 import { CalendarView } from '../components/CalendarView';
+import { CATS, useEventBrowsing } from '../hooks/useEventBrowsing';
 import type { EventRecord } from '../types';
-
-type Cat = 'reading' | 'boardgame' | 'mystery';
-const CATS: { key: Cat; label: string; types: string[] }[] = [
-  { key: 'reading', label: '讀書會', types: ['bookclub', 'coffee', 'english'] },
-  { key: 'boardgame', label: '桌遊', types: ['broadgame', 'boardgame'] },
-  {
-    key: 'mystery',
-    label: '劇本殺',
-    types: ['mystery_long', 'mystery_short'],
-  },
-];
-const monthStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1);
 
 export function Home({ admin }: { admin: boolean }) {
   const { token } = useParams();
@@ -51,11 +40,7 @@ export function Home({ admin }: { admin: boolean }) {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [events, setEvents] = useState<EventRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [listMode, setListMode] = useState<'list' | 'calendar'>('list');
-  const [calMonth, setCalMonth] = useState(() => {
-    const d = new Date();
-    return new Date(d.getFullYear(), d.getMonth(), 1);
-  });
+  const b = useEventBrowsing(events);
   const [resetting, setResetting] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -233,59 +218,6 @@ export function Home({ admin }: { admin: boolean }) {
     );
   };
 
-  const [cats, setCats] = useState<Set<Cat>>(new Set());
-  const [listMonth, setListMonth] = useState<Date | null>(null);
-
-  const toggleCat = (c: Cat) =>
-    setCats((prev) => {
-      const n = new Set(prev);
-      if (n.has(c)) n.delete(c);
-      else n.add(c);
-      return n;
-    });
-
-  const now = new Date();
-  const isCurMonth =
-    !!listMonth &&
-    listMonth.getFullYear() === now.getFullYear() &&
-    listMonth.getMonth() === now.getMonth();
-  const stepMonth = (delta: number) =>
-    setListMonth((m) => {
-      const b = m || monthStart(now);
-      return new Date(b.getFullYear(), b.getMonth() + delta, 1);
-    });
-
-  const selectedTypes = new Set<string>();
-  cats.forEach((c) =>
-    CATS.find((x) => x.key === c)?.types.forEach((t) => selectedTypes.add(t)),
-  );
-  // 書友聚會 (gathering) is always shown regardless of the type filter.
-  const typeOK = (ev: EventRecord) =>
-    cats.size === 0 || ev.type === 'gathering' || selectedTypes.has(ev.type);
-  const monthOK = (ev: EventRecord) => {
-    if (!listMonth) return true;
-    const d = new Date(ev.startAt);
-    return (
-      !isNaN(d.getTime()) &&
-      d.getFullYear() === listMonth.getFullYear() &&
-      d.getMonth() === listMonth.getMonth()
-    );
-  };
-
-  const sorted = [...events].sort(
-    (a, b) =>
-      (new Date(a.startAt).getTime() || 0) -
-      (new Date(b.startAt).getTime() || 0),
-  );
-  const calEvents = sorted.filter(typeOK);
-  const visible = sorted.filter((e) => typeOK(e) && monthOK(e));
-  const [dayAgo] = useState(() => Date.now() - 24 * 60 * 60 * 1000);
-  const isPast = (e: EventRecord) =>
-    (new Date(e.startAt).getTime() || 0) < dayAgo;
-  const upcoming = visible.filter((e) => !isPast(e));
-  const past = visible.filter((e) => isPast(e));
-  const filterActive = cats.size > 0 || !!listMonth;
-
   return (
     <div className="min-h-screen" style={{ background: C.bg }}>
       <Header adminToken={admin ? token : undefined} />
@@ -319,11 +251,12 @@ export function Home({ admin }: { admin: boolean }) {
                   }}
                 >
                   <button
-                    onClick={() => setListMode('list')}
+                    onClick={() => b.setListMode('list')}
                     className="flex items-center gap-1 px-2 py-1 text-xs"
                     style={{
-                      background: listMode === 'list' ? C.navy : 'transparent',
-                      color: listMode === 'list' ? 'white' : C.inkSoft,
+                      background:
+                        b.listMode === 'list' ? C.navy : 'transparent',
+                      color: b.listMode === 'list' ? 'white' : C.inkSoft,
                       borderRadius: '3px',
                       fontFamily: FONT.body,
                       fontWeight: 700,
@@ -332,12 +265,12 @@ export function Home({ admin }: { admin: boolean }) {
                     <List size={12} /> 清單
                   </button>
                   <button
-                    onClick={() => setListMode('calendar')}
+                    onClick={() => b.setListMode('calendar')}
                     className="flex items-center gap-1 px-2 py-1 text-xs"
                     style={{
                       background:
-                        listMode === 'calendar' ? C.navy : 'transparent',
-                      color: listMode === 'calendar' ? 'white' : C.inkSoft,
+                        b.listMode === 'calendar' ? C.navy : 'transparent',
+                      color: b.listMode === 'calendar' ? 'white' : C.inkSoft,
                       borderRadius: '3px',
                       fontFamily: FONT.body,
                       fontWeight: 700,
@@ -443,15 +376,17 @@ export function Home({ admin }: { admin: boolean }) {
               <div className="flex flex-wrap items-center gap-1.5">
                 <Filter
                   size={14}
-                  style={{ color: cats.size ? C.navy : C.muted }}
+                  style={{ color: b.cats.size ? C.navy : C.muted }}
                 />
                 <button
-                  onClick={() => setCats(new Set())}
+                  onClick={b.clearCats}
                   className="px-2.5 py-1 text-xs shrink-0 whitespace-nowrap"
                   style={{
-                    background: cats.size === 0 ? C.navy : C.card,
-                    color: cats.size === 0 ? 'white' : C.inkSoft,
-                    border: `1px solid ${cats.size === 0 ? C.navy : C.border}`,
+                    background: b.cats.size === 0 ? C.navy : C.card,
+                    color: b.cats.size === 0 ? 'white' : C.inkSoft,
+                    border: `1px solid ${
+                      b.cats.size === 0 ? C.navy : C.border
+                    }`,
                     borderRadius: '999px',
                     fontFamily: FONT.body,
                     fontWeight: 700,
@@ -460,11 +395,11 @@ export function Home({ admin }: { admin: boolean }) {
                   全部
                 </button>
                 {CATS.map((c) => {
-                  const on = cats.has(c.key);
+                  const on = b.cats.has(c.key);
                   return (
                     <button
                       key={c.key}
-                      onClick={() => toggleCat(c.key)}
+                      onClick={() => b.toggleCat(c.key)}
                       className="px-2.5 py-1 text-xs shrink-0 whitespace-nowrap"
                       style={{
                         background: on ? C.navy : C.card,
@@ -481,15 +416,17 @@ export function Home({ admin }: { admin: boolean }) {
                 })}
               </div>
 
-              {listMode === 'list' && (
+              {b.listMode === 'list' && (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
-                    onClick={() => setListMonth(null)}
+                    onClick={b.clearMonth}
                     className="px-2.5 py-1 text-xs shrink-0 whitespace-nowrap"
                     style={{
-                      background: !listMonth ? C.navy : C.card,
-                      color: !listMonth ? 'white' : C.inkSoft,
-                      border: `1px solid ${!listMonth ? C.navy : C.border}`,
+                      background: !b.listMonth ? C.navy : C.card,
+                      color: !b.listMonth ? 'white' : C.inkSoft,
+                      border: `1px solid ${
+                        !b.listMonth ? C.navy : C.border
+                      }`,
                       borderRadius: '999px',
                       fontFamily: FONT.body,
                       fontWeight: 700,
@@ -502,14 +439,14 @@ export function Home({ admin }: { admin: boolean }) {
                     style={{
                       background: C.card,
                       border: `1px solid ${
-                        isCurMonth ? C.yellow : C.border
+                        b.isCurMonth ? C.yellow : C.border
                       }`,
                       borderRadius: '999px',
                       padding: '2px',
                     }}
                   >
                     <button
-                      onClick={() => stepMonth(-1)}
+                      onClick={() => b.stepMonth(-1)}
                       className="p-1"
                       style={{ color: C.navy }}
                       title="上個月"
@@ -526,10 +463,10 @@ export function Home({ admin }: { admin: boolean }) {
                         textAlign: 'center',
                       }}
                     >
-                      {listMonth
-                        ? `${listMonth.getMonth() + 1}月 ${listMonth.getFullYear()}`
-                        : `${now.getMonth() + 1}月 ${now.getFullYear()}`}
-                      {isCurMonth && (
+                      {b.listMonth
+                        ? `${b.listMonth.getMonth() + 1}月 ${b.listMonth.getFullYear()}`
+                        : `${b.now.getMonth() + 1}月 ${b.now.getFullYear()}`}
+                      {b.isCurMonth && (
                         <span
                           className="ml-1 px-1"
                           style={{
@@ -544,7 +481,7 @@ export function Home({ admin }: { admin: boolean }) {
                       )}
                     </span>
                     <button
-                      onClick={() => stepMonth(1)}
+                      onClick={() => b.stepMonth(1)}
                       className="p-1"
                       style={{ color: C.navy }}
                       title="下個月"
@@ -552,9 +489,9 @@ export function Home({ admin }: { admin: boolean }) {
                       <ChevronRight size={14} />
                     </button>
                   </div>
-                  {!isCurMonth && (
+                  {!b.isCurMonth && (
                     <button
-                      onClick={() => setListMonth(monthStart(now))}
+                      onClick={b.jumpThisMonth}
                       className="px-2.5 py-1 text-xs shrink-0 whitespace-nowrap"
                       style={{
                         color: C.navy,
@@ -594,7 +531,7 @@ export function Home({ admin }: { admin: boolean }) {
                 </span>
                 <button
                   onClick={() =>
-                    setSelected(new Set(visible.map((e) => e.id)))
+                    setSelected(new Set(b.visible.map((e) => e.id)))
                   }
                   className="text-xs px-2 py-1 whitespace-nowrap"
                   style={{
@@ -666,16 +603,16 @@ export function Home({ admin }: { admin: boolean }) {
               </div>
             )}
 
-            {listMode === 'calendar' ? (
+            {b.listMode === 'calendar' ? (
               <CalendarView
-                events={calEvents}
+                events={b.calEvents}
                 onEventClick={openEvent}
-                currentMonth={calMonth}
-                onMonthChange={setCalMonth}
+                currentMonth={b.calMonth}
+                onMonthChange={b.setCalMonth}
               />
             ) : (
               <>
-                {upcoming.length === 0 ? (
+                {b.upcoming.length === 0 ? (
                   <div
                     className="text-center py-12 px-4"
                     style={{
@@ -691,21 +628,21 @@ export function Home({ admin }: { admin: boolean }) {
                       className="mx-auto mb-2 opacity-50"
                     />
                     <p className="text-sm">
-                      {filterActive
+                      {b.filterActive
                         ? '呢個篩選/月份冇即將舉行嘅活動'
                         : '暫無即將舉行嘅活動'}
                     </p>
-                    {admin && !filterActive && (
+                    {admin && !b.filterActive && (
                       <p className="text-xs mt-1">點擊「新增」開始</p>
                     )}
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {upcoming.map((ev) => renderCard(ev))}
+                    {b.upcoming.map((ev) => renderCard(ev))}
                   </div>
                 )}
 
-                {past.length > 0 && (
+                {b.past.length > 0 && (
                   <>
                     <h2
                       className="mt-8 mb-3"
@@ -720,10 +657,7 @@ export function Home({ admin }: { admin: boolean }) {
                       過往活動
                     </h2>
                     <div className="space-y-3 opacity-60">
-                      {(listMonth
-                        ? [...past].reverse()
-                        : past.slice(-3).reverse()
-                      ).map((ev) => renderCard(ev))}
+                      {b.pastShown.map((ev) => renderCard(ev))}
                     </div>
                   </>
                 )}
