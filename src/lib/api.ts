@@ -66,6 +66,15 @@ export const api = {
   getAccessConfig: () =>
     req<{ enabled: boolean }>('/api/access-config'),
 
+  getIgEmbed: () => req<{ url: string }>('/api/ig-embed'),
+
+  setIgEmbed: (url: string, organizerToken: string) =>
+    req<{ url: string }>('/api/admin/ig-embed', {
+      method: 'PUT',
+      body: JSON.stringify({ url }),
+      organizerToken,
+    }),
+
   getAccessGate: (organizerToken: string) =>
     req<{ enabled: boolean }>('/api/admin/access-gate', { organizerToken }),
 

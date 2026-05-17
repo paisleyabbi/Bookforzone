@@ -473,6 +473,11 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
       });
     }
 
+    // GET /api/ig-embed — Instagram post permalink shown on the landing page
+    if (!isAdminReq && parts[0] === 'ig-embed' && method === 'GET') {
+      return json({ url: await getSetting(env.DB, 'ig_embed_url') });
+    }
+
     // GET /api/access/:username — validate a member's unique username
     if (!isAdminReq && parts[0] === 'access' && parts[1] && method === 'GET') {
       const raw = await getSetting(env.DB, 'members');
@@ -662,6 +667,26 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
           await setSetting(env.DB, 'webhook_url', url);
           return json({ webhookUrl: url });
         }
+      }
+
+      // PUT /api/admin/ig-embed — set/clear the landing-page IG post.
+      // Accepts any Instagram post/reel link and normalises it to a
+      // canonical permalink (the only thing embed.js needs).
+      if (parts[1] === 'ig-embed' && method === 'PUT') {
+        const raw = String((body as { url?: string }).url || '').trim();
+        if (!raw) {
+          await setSetting(env.DB, 'ig_embed_url', '');
+          return json({ url: '' });
+        }
+        const m = raw.match(
+          /instagram\.com\/(?:[^/?#]+\/)?(p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i,
+        );
+        if (!m) return err(400, '請貼上有效嘅 Instagram 帖子連結');
+        const type =
+          m[1].toLowerCase() === 'reels' ? 'reel' : m[1].toLowerCase();
+        const url = `https://www.instagram.com/${type}/${m[2]}/`;
+        await setSetting(env.DB, 'ig_embed_url', url);
+        return json({ url });
       }
 
       // GET/PUT /api/admin/profiles — reusable name/location/desc presets

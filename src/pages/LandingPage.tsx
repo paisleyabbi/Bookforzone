@@ -1,8 +1,24 @@
+import { useEffect, useState } from 'react';
 import { C, FONT } from '../theme';
 import { Header } from '../components/Header';
 import { YellowHighlight } from '../components/common';
+import { InstagramEmbed } from '../components/InstagramEmbed';
+import { api } from '../lib/api';
 
 export function LandingPage() {
+  const [igUrl, setIgUrl] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .getIgEmbed()
+      .then((r) => alive && setIgUrl(r.url || ''))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   return (
     <div className="min-h-screen" style={{ background: C.bg }}>
       <Header />
@@ -26,6 +42,11 @@ export function LandingPage() {
           <br />
           請使用群組內最新連結進入相應頁面。
         </p>
+        {igUrl && (
+          <div className="mt-10">
+            <InstagramEmbed url={igUrl} />
+          </div>
+        )}
       </main>
     </div>
   );

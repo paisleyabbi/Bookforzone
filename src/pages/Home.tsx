@@ -60,6 +60,8 @@ export function Home({ admin }: { admin: boolean }) {
 
   const [webhook, setWebhook] = useState('');
   const [webhookSaved, setWebhookSaved] = useState(false);
+  const [igEmbed, setIgEmbed] = useState('');
+  const [igSaved, setIgSaved] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -83,7 +85,23 @@ export function Home({ admin }: { admin: boolean }) {
       .getSettings(token)
       .then((s) => setWebhook(s.webhookUrl))
       .catch(() => {});
+    api
+      .getIgEmbed()
+      .then((r) => setIgEmbed(r.url || ''))
+      .catch(() => {});
   }, [admin, token]);
+
+  const saveIgEmbed = async () => {
+    if (!token) return;
+    try {
+      const r = await api.setIgEmbed(igEmbed.trim(), token);
+      setIgEmbed(r.url);
+      setIgSaved(true);
+      setTimeout(() => setIgSaved(false), 1800);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '儲存失敗', 'error');
+    }
+  };
 
   const saveWebhook = async () => {
     if (!token) return;
@@ -730,6 +748,61 @@ export function Home({ admin }: { admin: boolean }) {
                       }}
                     >
                       {webhookSaved ? '已儲存' : '儲存'}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {admin && (
+                <div
+                  className="mt-3 p-3"
+                  style={{
+                    background: C.card,
+                    border: `1px solid ${C.border}`,
+                    borderRadius: '6px',
+                  }}
+                >
+                  <div
+                    className="mb-1"
+                    style={{
+                      color: C.navy,
+                      fontWeight: 800,
+                      letterSpacing: '0.05em',
+                    }}
+                  >
+                    首頁 Instagram 帖子（選填）
+                  </div>
+                  <p className="mb-2" style={{ color: C.muted }}>
+                    貼上一條 Instagram 帖子連結（例如
+                    https://www.instagram.com/p/XXXX/），首頁就會嵌入呢個帖子。
+                    想換帖子只需貼上新連結再儲存；清空輸入框可移除。
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <input
+                      value={igEmbed}
+                      onChange={(e) => setIgEmbed(e.target.value)}
+                      placeholder="https://www.instagram.com/p/XXXX/"
+                      className="flex-1 px-2 py-1.5 focus:outline-none"
+                      style={{
+                        background: 'white',
+                        border: `1px solid ${C.border}`,
+                        borderRadius: '4px',
+                        fontFamily: FONT.body,
+                        color: C.ink,
+                        fontSize: '12px',
+                      }}
+                    />
+                    <button
+                      onClick={saveIgEmbed}
+                      className="px-3 py-1.5"
+                      style={{
+                        background: C.navy,
+                        color: 'white',
+                        borderRadius: '4px',
+                        fontFamily: FONT.body,
+                        fontWeight: 700,
+                      }}
+                    >
+                      {igSaved ? '已儲存' : '儲存'}
                     </button>
                   </div>
                 </div>
