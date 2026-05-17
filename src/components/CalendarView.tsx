@@ -246,7 +246,7 @@ export function CalendarView({
                             overflow: 'hidden',
                           }}
                         >
-                          {cfg.label}
+                          {ev.title || cfg.label}
                         </span>
                       </button>
                     );
