@@ -27,10 +27,14 @@ go-live. This file = architecture + conventions + pickup.
 
 - **All work is on branch `claude/review-handover-prototype-Utzeo`.** Continue
   on it (or branch from it); don't assume `main` is current.
-- Latest commits (newest first): extract useEventBrowsing hook + de-dup Home/EventBrowser logic · admin master switch for the member-login
-  gate · header logo swap · calendar redesign · lint sweep · member access
-  gate + admin management · per-event channel visibility · 3 channel landing
-  pages · custom event types · batch creation · WhatsApp parser/profiles.
+- Latest commits (newest first): admin-managed Instagram post embed on the
+  landing page · 批量新增 upserts existing events' rosters by
+  title+date+time · calendar shows the event name (not the type label) ·
+  extract useEventBrowsing hook + de-dup Home/EventBrowser logic · admin
+  master switch for the member-login gate · header logo swap · calendar
+  redesign · lint sweep · member access gate + admin management · per-event
+  channel visibility · 3 channel landing pages · custom event types · batch
+  creation · WhatsApp parser/profiles.
 - Pushed and up to date with `origin`.
 
 ---
@@ -85,6 +89,9 @@ use `wrangler pages dev dist` for anything touching the backend.
   `X-Organizer-Token === env.ORGANIZER_TOKEN` (one central check). Generic
   key/value config lives in a **`settings`** table via `getSetting` /
   `setSetting` helpers. The atomic slot claim is a conditional D1 UPDATE.
+  Public `GET /api/ig-embed` returns the landing-page Instagram permalink;
+  admin `PUT /api/admin/ig-embed` normalises any IG post/reel link to a
+  canonical permalink before storing it.
 - **`schema.sql`** — fresh-DB schema: `events` (incl. `channels` TEXT/JSON),
   `sections`, `slots`, `notes`, `subscribers`, `settings(key,value)`.
 - **`migrations/`** — additive `ALTER TABLE` files for **already-deployed**
@@ -106,7 +113,10 @@ use `wrangler pages dev dist` for anything touching the backend.
 - **`src/components/`** — `EventBrowser` (shared list/calendar+filters used by
   Home/Channel/Members), `CalendarView` (reference-style stacked icon+name),
   `EventCard`, `EventDetail`, `EventEditor`, `Header` (Bookfort Zone logo),
-  `Modal`/`Toast` (context + colocated hook), `TypesProvider`.
+  `Modal`/`Toast` (context + colocated hook), `TypesProvider`,
+  `InstagramEmbed` (renders the minimal `blockquote.instagram-media` +
+  loads Instagram `embed.js`; `LandingPage` fetches `GET /api/ig-embed`
+  and renders it when set).
 - **`src/lib/`** — `eventTypes` (builtin + custom type registry),
   `channels.ts` (the 2 public channel slugs/labels), `parseWhatsApp`,
   `events`, `date`, `identity` (per-browser claim token), `whatsapp` export.
@@ -116,13 +126,18 @@ use `wrangler pages dev dist` for anything touching the backend.
 ### Settings keys in use (all in the `settings` table, no migration each)
 `profiles`, `event_types`, `channel_config`, `member_token` (rotating
 members-link), `members` (access list JSON), `access_gate_enabled`
-(`'1'`/`''` — the master switch, **absent ⇒ disabled**), `webhook_url`.
+(`'1'`/`''` — the master switch, **absent ⇒ disabled**), `webhook_url`,
+`ig_embed_url` (landing-page Instagram permalink; empty ⇒ no embed).
 
 ---
 
 ## 6. Conventions / gotchas
 
 - **Commit + push to `claude/review-handover-prototype-Utzeo`.** Clear messages.
+- **Keep the docs in sync with every code change.** Update `README.md`,
+  `DEPLOY.md` and `HANDOVER.md` in the *same* change as any code edit that
+  affects behaviour, routes, settings keys, or deploy steps — don't let them
+  drift.
 - **ESLint is strict** (React 19 `react-hooks` rules). The repo is currently
   clean — keep it so. Two patterns to follow:
   - No impure calls in render → derive once with a lazy
@@ -158,6 +173,14 @@ members-link), `members` (access list JSON), `access_gate_enabled`
 3. Eyeball the calendar (admin Home → 日曆, and a channel page) at desktop and
    ~375px — stacked icon-over-name, `+N 更多`, orange weekend dates.
 4. Confirm the header shows `public/bookfort-zone-logo.png`.
+5. Admin Home → **首頁 Instagram 帖子** → paste an IG post link → open `/`
+   and confirm the post renders (needs a real browser with network access to
+   instagram.com — the cloud sandbox can't verify this; do it locally or on
+   the live site). Clearing the field removes the embed.
+6. Batch upsert: 批量新增 a post, publish, claim a slot on one event, then
+   re-paste the *same* post with an extra name — confirm the preview tags it
+   更新名單, the confirm modal lists it with its headcount, and after publish
+   the roster updates **without** duplicating the event or losing notes.
 
 ---
 
@@ -166,7 +189,9 @@ members-link), `members` (access list JSON), `access_gate_enabled`
 **Done:** atomic sign-up; admin CRUD; WhatsApp paste→event + export; profiles;
 custom event types; batch creation; webhook notifications; 3-channel landing
 structure + per-event release; rotating members link; member access list +
-**master switch (default OFF)**; calendar redesign; logo.
+**master switch (default OFF)**; calendar redesign (now shows the event
+name, not the type label); logo; 批量新增 roster upsert by
+title+date+time; admin-managed landing-page Instagram post embed.
 
 **Deferred / open (decide if you adopt):**
 - The browser **favicon** (`public/favicon.svg`) is still the old navy/yellow

@@ -16,7 +16,10 @@ Stack: Vite + React + TypeScript · Cloudflare Pages Functions · Cloudflare D1
 - ✅ Channel structure shipped: 3 landing pages (書識圈 / 玩得書識 /
   會員專頁) + per-event release; admin member-access gate **with a master
   switch (OFF by default)**; calendar redesigned to the stacked
-  icon-over-name layout; header now uses the Bookfort Zone logo
+  icon-over-**event-name** layout; header now uses the Bookfort Zone logo
+- ✅ 批量新增 now doubles as a participant-list updater (re-pasting an
+  existing event refreshes its 報名名單 instead of duplicating); the
+  landing page `/` can show an admin-set Instagram post
 - ✅ Pushed to branch `claude/review-handover-prototype-Utzeo`
 - ⏳ **Next step: deploy to get the shareable link** — follow
   [`DEPLOY.md`](./DEPLOY.md) (free Cloudflare account, ~10 min, no prior
@@ -45,7 +48,9 @@ Stack: Vite + React + TypeScript · Cloudflare Pages Functions · Cloudflare D1
 - Three channel landing pages for the semi-invite WhatsApp structure:
   `/c/reading` (書識圈), `/c/games` (玩得書識) — public links; `/m/<token>`
   (會員專頁, all events) — token rotated monthly from the admin 頻道 page.
-  `/` is a neutral landing (links are shared inside the WhatsApp groups).
+  `/` is a neutral landing (links are shared inside the WhatsApp groups) —
+  it can optionally show a featured Instagram post the admin sets (see
+  "Landing-page Instagram post" below).
   Each event carries a `channels` list (members always sees all); new events
   are members-only until the admin releases them — toggle in the editor's
   可見頻道 picker or one-tap on the admin event page. The 頻道 page also
@@ -64,7 +69,8 @@ Stack: Vite + React + TypeScript · Cloudflare Pages Functions · Cloudflare D1
   Note: `/e/<id>` detail links stay open so the WhatsApp share workflow keeps
   working — the gate covers the listing pages
 - Public event list + month calendar. The calendar event block matches the
-  supplied reference: a centered type-coloured icon row above the type name
+  supplied reference: a centered type-coloured icon row above the **event
+  name (活動名稱)** — falls back to the type label if a title is blank —
   (2-line clamp, no in-cell time); busy days show `+N 更多`; weekend dates in
   orange. Header shows the Bookfort Zone logo (`public/bookfort-zone-logo.png`)
 - List filters (admin + participant): multi-select category toggle
@@ -106,6 +112,13 @@ Stack: Vite + React + TypeScript · Cloudflare Pages Functions · Cloudflare D1
     「主持：X」 and `1)…N)` become the report list
   Both preview every event (title + date + per-section fill), allow dropping
   any, then 全部發佈 creates them in one request
+  - **Doubles as a participant-list updater**: if a parsed event matches an
+    existing one by 活動名稱 + date + time, it **refreshes that event's
+    報名名單 instead of creating a duplicate** (roster-only — keeps the
+    existing channels visibility, 留言 notes, description, id). Preview cards
+    are tagged 新活動 / 更新名單, and a danger confirm modal lists every
+    overwritten event with its current headcount before publishing. So the
+    organizer can keep re-pasting the same WhatsApp post as people sign up
 - Custom event types: admins add their own type (name + emoji + colour) in
   the 設定檔 page; it persists server-side and immediately appears everywhere
   the type is used — event list, calendar (chips + 類型一覽 legend), the
@@ -121,13 +134,18 @@ Stack: Vite + React + TypeScript · Cloudflare Pages Functions · Cloudflare D1
   fall back to the old workflow anytime
 - Copy-link button on each event (paste into WhatsApp)
 - Live refresh: open it on two phones, watch a claim appear within seconds
+- **Landing-page Instagram post**: admin pastes any Instagram post/reel link
+  in the admin Home **首頁 Instagram 帖子** field; the server normalises it to
+  a canonical permalink and the landing page `/` renders it via Instagram's
+  `embed.js`. Swapping the featured post is just pasting a new link; clearing
+  the field removes it. Uses the settings table — **no migration**
 - "重設示範資料" admin button to reset to 3 sample events between demo runs
 
 ## Routes
 
 | URL | Who |
 |---|---|
-| `/` | neutral landing (no event list; real links live in the WhatsApp groups) |
+| `/` | neutral landing (no event list; real links live in the WhatsApp groups) — optionally shows a featured Instagram post set by the admin |
 | `/c/reading` | 書識圈 channel page — events released to 書識圈 (public link) |
 | `/c/games` | 玩得書識 channel page — events released to 玩得書識 (public link) |
 | `/m/<member_token>` | 會員專頁 — every event; token rotated monthly by admin |
@@ -213,6 +231,20 @@ that can message the organizers / waitlist. The waitlist is one-shot: contacts
 are sent once then cleared, so people re-subscribe if they miss it. Delivery is
 fire-and-forget — a down webhook never blocks a sign-up. (Could not be tested
 against a real external endpoint in the sandbox; verified locally end-to-end.)
+
+## Landing-page Instagram post
+
+The bare `/` page can feature one Instagram post. In the admin dashboard
+footer there is a **首頁 Instagram 帖子（選填）** field — paste any Instagram
+post/reel link (e.g. `https://www.instagram.com/p/XXXX/`, with or without the
+username, query string, or `/reel/`). The server normalises it to a canonical
+permalink (`PUT /api/admin/ig-embed`) and stores it in the settings table
+(`ig_embed_url`) — **no migration**. The landing page reads it via the public
+`GET /api/ig-embed` and renders the minimal `blockquote.instagram-media`,
+which Instagram's `embed.js` swaps for the real post. To change the featured
+post just paste a new link and 儲存; clear the field to remove the embed. The
+post only renders in a real browser that can reach instagram.com (so it shows
+on the deployed site, not in offline/sandbox checks).
 
 ## Notes / open questions (from handover §9)
 

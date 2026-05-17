@@ -19,7 +19,8 @@ When done, the owner gets:
 - Two public channel URLs to post in the WhatsApp channels —
   `…/c/reading` (書識圈) and `…/c/games` (玩得書識) — plus a rotating
   members link `…/m/<token>` (會員專頁, every event). The bare `/` is a
-  neutral landing on purpose; **don't share it**.
+  neutral landing on purpose; **don't share it** (it can optionally show a
+  featured Instagram post the admin sets — see §8 step 9).
 - A secret admin URL `https://bookfort-events.pages.dev/admin/<SECRET>` for the
   4 organizers to create/edit events, release events to channels, mint the
   members link, and manage member accounts.
@@ -231,6 +232,11 @@ secret is picked up.
    to receive `event_full` / `spot_opened` POSTs (payload shapes are in
    `README.md` → "Notifications webhook"). Leave blank to disable — everything
    else still works.
+9. (Optional) Featured Instagram post: in the admin page footer there is a
+   **首頁 Instagram 帖子** field. Paste any Instagram post/reel link and
+   儲存; open `https://<your-site>.pages.dev/` and the post should render.
+   Paste a new link to swap it, or clear the field to remove it. No
+   migration needed (it uses the settings table).
 
 ---
 
