@@ -27,7 +27,7 @@ go-live. This file = architecture + conventions + pickup.
 
 - **All work is on branch `claude/review-handover-prototype-Utzeo`.** Continue
   on it (or branch from it); don't assume `main` is current.
-- Latest commits (newest first): admin master switch for the member-login
+- Latest commits (newest first): extract useEventBrowsing hook + de-dup Home/EventBrowser logic · admin master switch for the member-login
   gate · header logo swap · calendar redesign · lint sweep · member access
   gate + admin management · per-event channel visibility · 3 channel landing
   pages · custom event types · batch creation · WhatsApp parser/profiles.
