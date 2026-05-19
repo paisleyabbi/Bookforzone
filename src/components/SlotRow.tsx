@@ -134,7 +134,7 @@ export function SlotRow({
               setVal('');
             }
           }}
-          placeholder="例：Mason 唔食"
+          placeholder=""
           className="flex-1 min-w-0 px-2 py-1 text-sm focus:outline-none"
           style={{
             background: 'white',
