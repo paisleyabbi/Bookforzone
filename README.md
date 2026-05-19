@@ -104,6 +104,10 @@ Stack: Vite + React + TypeScript · Cloudflare Pages Functions · Cloudflare D1
   opt-out (shows event title, time, the name), delete, and profile save/delete
 - Admin editor: 2-step publish (儲存 → 預覽 → 確認發佈), expanded prefill list,
   mobile-friendly layout (stacked date fields, no 名額 overflow)
+- **Per-event 名單輸入提示**: each event can carry an optional placeholder
+  for the slot claim input (editor field, max 80 chars). Left blank → the
+  input shows no example text. Adds a `claim_hint` column —
+  run `migrations/0002_add_claim_hint_to_events.sql` on existing DBs
 - Admin-only **批量新增 (batch)** page, two modes:
   - **盲盒讀書會**: one long post, shared header (title/location/price) +
     many 🕢時間 blocks → one event per date
@@ -185,13 +189,15 @@ npm run build
 npx wrangler pages deploy dist --project-name=bookfort-events
 ```
 
-**Upgrading an existing deployment** (DB already created before the
-channel/members feature): `schema.sql` won't alter an existing table, so run
-the migration once, then redeploy:
+**Upgrading an existing deployment** (DB created before a schema change):
+`schema.sql` won't alter an existing table, so run every `migrations/*.sql`
+you haven't applied yet, in filename order, then redeploy:
 
 ```bash
 npx wrangler d1 execute bookfort-events --remote \
   --file=migrations/0001_add_channels_to_events.sql
+npx wrangler d1 execute bookfort-events --remote \
+  --file=migrations/0002_add_claim_hint_to_events.sql
 npm run build && npx wrangler pages deploy dist --project-name=bookfort-events
 ```
 

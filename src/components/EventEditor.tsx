@@ -539,6 +539,20 @@ export function EventEditor({
           />
         </div>
 
+        <div>
+          <label style={labelStyle}>名單輸入提示（選填）</label>
+          <input
+            value={draft.claimHint || ''}
+            onChange={(e) =>
+              setDraft((d) => ({ ...d, claimHint: e.target.value }))
+            }
+            placeholder="留空＝唔顯示提示；例：Mason 唔食"
+            maxLength={80}
+            className="w-full px-3 py-2 mt-1.5 focus:outline-none"
+            style={fieldStyle}
+          />
+        </div>
+
         <SectionsEditor
           sections={draft.sections}
           onChange={(sections) => setDraft((d) => ({ ...d, sections }))}

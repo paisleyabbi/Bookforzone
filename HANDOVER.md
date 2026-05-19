@@ -64,9 +64,12 @@ npm install
 npm run build
 # fresh local D1 from the schema:
 npx wrangler d1 execute bookfort-events --local --file=schema.sql
-# (already-populated local DB from an older schema? also run:)
+# (already-populated local DB from an older schema? also run every
+#  migrations/*.sql in filename order — dup-column error = already applied:)
 npx wrangler d1 execute bookfort-events --local \
-  --file=migrations/0001_add_channels_to_events.sql   # dup-column error = already applied, harmless
+  --file=migrations/0001_add_channels_to_events.sql
+npx wrangler d1 execute bookfort-events --local \
+  --file=migrations/0002_add_claim_hint_to_events.sql
 npx wrangler pages dev dist --compatibility-date=2024-11-01
 # → http://localhost:8788
 # admin: http://localhost:8788/admin/demo-organizer-token
@@ -92,11 +95,13 @@ use `wrangler pages dev dist` for anything touching the backend.
   Public `GET /api/ig-embed` returns the landing-page Instagram permalink;
   admin `PUT /api/admin/ig-embed` normalises any IG post/reel link to a
   canonical permalink before storing it.
-- **`schema.sql`** — fresh-DB schema: `events` (incl. `channels` TEXT/JSON),
+- **`schema.sql`** — fresh-DB schema: `events` (incl. `channels` TEXT/JSON
+  and `claim_hint` TEXT — the optional per-event slot-input placeholder),
   `sections`, `slots`, `notes`, `subscribers`, `settings(key,value)`.
 - **`migrations/`** — additive `ALTER TABLE` files for **already-deployed**
-  DBs (never re-run `schema.sql` on live data). Currently only
-  `0001_add_channels_to_events.sql`.
+  DBs (never re-run `schema.sql` on live data); apply every new one in
+  filename order. Currently `0001_add_channels_to_events.sql`,
+  `0002_add_claim_hint_to_events.sql`.
 - **`src/lib/api.ts`** — typed client. `req()` adds `X-Organizer-Token` when an
   `organizerToken` is passed; public calls omit it.
 - **`src/App.tsx`** — routes. `AdminGate` guards `/admin/:token/*`;
@@ -191,7 +196,8 @@ custom event types; batch creation; webhook notifications; 3-channel landing
 structure + per-event release; rotating members link; member access list +
 **master switch (default OFF)**; calendar redesign (now shows the event
 name, not the type label); logo; 批量新增 roster upsert by
-title+date+time; admin-managed landing-page Instagram post embed.
+title+date+time; admin-managed landing-page Instagram post embed;
+optional per-event 名單輸入提示 (slot-input placeholder, `claim_hint`).
 
 **Deferred / open (decide if you adopt):**
 - The browser **favicon** (`public/favicon.svg`) is still the old navy/yellow
@@ -212,7 +218,8 @@ title+date+time; admin-managed landing-page Instagram post embed.
 ## 9. Deploy
 
 Follow `DEPLOY.md` end to end (Cloudflare free account → D1 → secret → live
-`*.pages.dev`). For an **existing** deployment, the only upgrade chore is the
-`migrations/` file for the `channels` column; the members list + gate switch
-need no migration. Post `/c/reading` & `/c/games` in the WhatsApp channels,
+`*.pages.dev`). For an **existing** deployment, the only upgrade chore is
+running every new `migrations/*.sql` in order (currently `channels`, then
+`claim_hint`); the members list, gate switch and IG-post need no migration.
+Post `/c/reading` & `/c/games` in the WhatsApp channels,
 `/m/<token>` in the members group, keep `/admin/<secret>` for the organizers.

@@ -143,19 +143,22 @@ npx wrangler d1 execute bookfort-events --remote --file=schema.sql
 It should report several successful statements. If it complains the database
 doesn't exist, re-check step 4 (the `database_id` in `wrangler.toml`).
 
-> **Upgrading an existing deployment** (a DB created before the channels
-> feature): `schema.sql` only creates fresh tables — it will not add the new
-> `channels` column to an existing `events` table, so you'd hit
-> `D1_ERROR: no such column: channels`. Run the migration once instead:
+> **Upgrading an existing deployment** (a DB created before a later schema
+> change): `schema.sql` only creates fresh tables — it will not add new
+> columns to an existing `events` table, so you'd hit e.g.
+> `D1_ERROR: no such column: channels` / `claim_hint`. Run every migration
+> you haven't applied yet, in filename order:
 >
 > ```bash
 > npx wrangler d1 execute bookfort-events --remote \
 >   --file=migrations/0001_add_channels_to_events.sql
+> npx wrangler d1 execute bookfort-events --remote \
+>   --file=migrations/0002_add_claim_hint_to_events.sql
 > ```
 >
-> Re-running it is safe — a "duplicate column name" error just means it was
-> already applied. (The member-access list and gate switch use the existing
-> settings table and need **no** migration.)
+> Re-running one is safe — a "duplicate column name" error just means it was
+> already applied. (The member-access list, gate switch and landing-page IG
+> post use the existing settings table and need **no** migration.)
 
 ---
 
@@ -250,12 +253,15 @@ npx wrangler pages deploy dist --project-name=bookfort-events
 The database and secret persist across deploys — you do **not** repeat steps
 4–6. **Do not** re-run `d1 execute --remote --file=schema.sql` once real
 sign-ups exist (it recreates tables / wipes data). If a code change adds a
-schema change, apply the matching file in [`migrations/`](./migrations)
-instead (additive `ALTER TABLE`, safe on live data), e.g.:
+schema change, apply each new file in [`migrations/`](./migrations) you
+haven't run yet, in filename order (additive `ALTER TABLE`, safe on live
+data), e.g.:
 
 ```bash
 npx wrangler d1 execute bookfort-events --remote \
   --file=migrations/0001_add_channels_to_events.sql
+npx wrangler d1 execute bookfort-events --remote \
+  --file=migrations/0002_add_claim_hint_to_events.sql
 ```
 
 ---
@@ -289,9 +295,12 @@ npm run build
 npx wrangler pages deploy dist --project-name=bookfort-events
 #   -> open https://bookfort-events.pages.dev/admin/<secret>, click 重設示範資料
 #   -> 頻道 page: mint the /m/<token> members link
-# UPGRADING an existing DB only (not fresh deploys):
+# UPGRADING an existing DB only (not fresh deploys) — run every new
+# migrations/*.sql in filename order:
 #   npx wrangler d1 execute bookfort-events --remote \
 #     --file=migrations/0001_add_channels_to_events.sql
+#   npx wrangler d1 execute bookfort-events --remote \
+#     --file=migrations/0002_add_claim_hint_to_events.sql
 ```
 
 Done — post the `/c/reading` & `/c/games` links in the WhatsApp channels, the

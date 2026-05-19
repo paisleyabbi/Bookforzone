@@ -226,13 +226,14 @@ type EventRow = {
   location: string | null;
   description: string | null;
   channels: string | null;
+  claim_hint: string | null;
   created_at: string;
 };
 
 async function loadEvents(db: D1Database, eventId?: string) {
   const where = eventId ? 'WHERE id = ?' : '';
   const evStmt = db.prepare(
-    `SELECT id, type, emoji, title, start_at, end_at, location, description, channels, created_at
+    `SELECT id, type, emoji, title, start_at, end_at, location, description, channels, claim_hint, created_at
      FROM events ${where} ORDER BY start_at ASC`,
   );
   const evRes = await (eventId ? evStmt.bind(eventId) : evStmt).all<EventRow>();
@@ -302,6 +303,7 @@ async function loadEvents(db: D1Database, eventId?: string) {
     endAt: e.end_at || '',
     location: e.location || '',
     description: e.description || '',
+    claimHint: e.claim_hint || '',
     channels: ((): string[] => {
       try {
         const v = e.channels ? JSON.parse(e.channels) : [];
@@ -350,8 +352,8 @@ function eventInsertBatch(db: D1Database, ev: Json, organizerToken: string) {
   stmts.push(
     db
       .prepare(
-        `INSERT INTO events (id, type, emoji, title, start_at, end_at, location, description, channels, organizer_token, created_at, updated_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+        `INSERT INTO events (id, type, emoji, title, start_at, end_at, location, description, channels, claim_hint, organizer_token, created_at, updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       )
       .bind(
         id,
@@ -363,6 +365,7 @@ function eventInsertBatch(db: D1Database, ev: Json, organizerToken: string) {
         (ev.location as string) || null,
         (ev.description as string) || null,
         JSON.stringify(cleanChannels(ev.channels)),
+        ((ev.claimHint as string) || '').trim().slice(0, 80) || null,
         organizerToken,
         String(ev.createdAt || now),
         now,

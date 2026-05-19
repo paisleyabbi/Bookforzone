@@ -10,6 +10,7 @@ export function SlotRow({
   isMine,
   eventTitle,
   eventWhen,
+  claimHint = '',
   readOnly = false,
   onClaim,
   onUnclaim,
@@ -20,6 +21,7 @@ export function SlotRow({
   isMine: boolean;
   eventTitle: string;
   eventWhen: string;
+  claimHint?: string;
   readOnly?: boolean;
   onClaim: (name: string) => Promise<void>;
   onUnclaim: () => void;
@@ -134,7 +136,7 @@ export function SlotRow({
               setVal('');
             }
           }}
-          placeholder=""
+          placeholder={claimHint}
           className="flex-1 min-w-0 px-2 py-1 text-sm focus:outline-none"
           style={{
             background: 'white',

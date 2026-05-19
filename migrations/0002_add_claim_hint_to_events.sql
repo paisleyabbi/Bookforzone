@@ -1,0 +1,11 @@
+-- Run this ONCE against any D1 database that was created before the
+-- per-event "名單輸入提示" (claim placeholder) feature. Fresh DBs get the
+-- column from schema.sql and do not need this.
+--
+--   npx wrangler d1 execute bookfort-events --remote \
+--     --file=migrations/0002_add_claim_hint_to_events.sql
+--
+-- SQLite has no "ADD COLUMN IF NOT EXISTS"; running this twice errors
+-- with "duplicate column name: claim_hint" — that is harmless and just
+-- means the migration was already applied.
+ALTER TABLE events ADD COLUMN claim_hint TEXT;

@@ -51,6 +51,7 @@ export type EventRecord = {
   sections: Section[];
   notes: Note[];
   channels?: string[];
+  claimHint?: string;
   subscriberCount?: number;
   createdAt: string;
 };

@@ -375,6 +375,7 @@ export function EventDetail({
                       isMine={slot.claimerToken === userToken}
                       eventTitle={ev.title || '(未命名)'}
                       eventWhen={formatEventTime(ev.startAt, ev.endAt)}
+                      claimHint={ev.claimHint || ''}
                       readOnly={previewMode}
                       onClaim={(name) => onClaim(sec.id, slot.position, name)}
                       onUnclaim={() => onUnclaim(sec.id, slot.position)}
