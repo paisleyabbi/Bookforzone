@@ -1,4 +1,4 @@
-import { Settings } from 'lucide-react';
+import { Settings, CalendarCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { C, FONT } from '../theme';
 
@@ -61,6 +61,22 @@ export function Header({ adminToken }: { adminToken?: string }) {
           </div>
         </button>
         <div className="flex items-center gap-2">
+          {!isAdmin && (
+            <button
+              onClick={() => nav('/my')}
+              className="px-2.5 py-1.5 text-xs flex items-center gap-1.5"
+              style={{
+                color: 'white',
+                border: '1px solid rgba(255,255,255,0.3)',
+                borderRadius: '3px',
+                fontFamily: FONT.body,
+                fontWeight: 700,
+              }}
+            >
+              <CalendarCheck size={12} />
+              我的活動
+            </button>
+          )}
           <div
             className="px-2.5 py-1.5 text-xs flex items-center gap-1.5"
             style={{

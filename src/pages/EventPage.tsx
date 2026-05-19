@@ -4,6 +4,7 @@ import { C } from '../theme';
 import { api, ApiError } from '../lib/api';
 import { getClaimerToken } from '../lib/identity';
 import { getStoredMember } from '../lib/access';
+import { CLAIM_ALERT, validateNewClaim } from '../lib/registrations';
 import { useToast } from '../components/Toast';
 import { Header } from '../components/Header';
 import { EventDetail } from '../components/EventDetail';
@@ -14,6 +15,7 @@ export function EventPage({ admin }: { admin: boolean }) {
   const nav = useNavigate();
   const toast = useToast();
   const [ev, setEv] = useState<EventRecord | null>(null);
+  const [allEvents, setAllEvents] = useState<EventRecord[]>([]);
   const [loading, setLoading] = useState(Boolean(id));
   const [notFound, setNotFound] = useState(false);
   const [userToken] = useState(getClaimerToken);
@@ -42,8 +44,9 @@ export function EventPage({ admin }: { admin: boolean }) {
   const refresh = useCallback(async () => {
     if (!id) return;
     try {
-      const e = await api.getEvent(id);
+      const [e, list] = await Promise.all([api.getEvent(id), api.listEvents()]);
       setEv(e);
+      setAllEvents(list);
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) setNotFound(true);
     } finally {
@@ -54,10 +57,11 @@ export function EventPage({ admin }: { admin: boolean }) {
   useEffect(() => {
     if (!id) return;
     let alive = true;
-    api
-      .getEvent(id)
-      .then((e) => {
-        if (alive) setEv(e);
+    Promise.all([api.getEvent(id), api.listEvents()])
+      .then(([e, list]) => {
+        if (!alive) return;
+        setEv(e);
+        setAllEvents(list);
       })
       .catch((err) => {
         if (alive && err instanceof ApiError && err.status === 404)
@@ -87,16 +91,35 @@ export function EventPage({ admin }: { admin: boolean }) {
   }, [refresh]);
 
   const claim = async (sectionId: string, position: number, name: string) => {
-    if (!id) return;
+    if (!id || !ev) return;
+    const member = getStoredMember() || undefined;
+    const block = validateNewClaim(
+      ev,
+      allEvents.length ? allEvents : [ev],
+      userToken,
+      member,
+      name,
+    );
+    if (block?.kind === 'duplicate') {
+      window.alert(CLAIM_ALERT.duplicate);
+      throw new Error('duplicate');
+    }
+    if (block?.kind === 'conflict') {
+      window.alert(CLAIM_ALERT.conflict(block.title, block.when));
+      throw new Error('conflict');
+    }
     try {
       const updated = await api.claim(id, {
         sectionId,
         position,
         claimerToken: userToken,
         name,
-        memberUsername: getStoredMember() || undefined,
+        memberUsername: member,
       });
       setEv(updated);
+      setAllEvents((prev) =>
+        prev.map((e) => (e.id === updated.id ? updated : e)),
+      );
     } catch (err) {
       const msg =
         err instanceof ApiError ? err.message : '報名失敗，請再試';

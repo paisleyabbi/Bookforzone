@@ -136,6 +136,26 @@ async function notifyWebhook(db: D1Database, payload: Json): Promise<void> {
 }
 
 // Total filled / total capacity across all sections of one event.
+const DEFAULT_EVENT_MS = 2 * 60 * 60 * 1000;
+
+function eventRange(
+  startAt: string,
+  endAt: string | null,
+): { start: number; end: number } | null {
+  const start = new Date(startAt).getTime();
+  if (!Number.isFinite(start)) return null;
+  let end = endAt ? new Date(endAt).getTime() : NaN;
+  if (!Number.isFinite(end) || end <= start) end = start + DEFAULT_EVENT_MS;
+  return { start, end };
+}
+
+function rangesOverlap(
+  a: { start: number; end: number },
+  b: { start: number; end: number },
+): boolean {
+  return a.start < b.end && b.start < a.end;
+}
+
 async function eventFill(
   db: D1Database,
   eventId: string,
@@ -611,6 +631,59 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
         )
           return err(400, '資料不完整');
         const mu = String(memberUsername || '').trim().slice(0, 100) || null;
+
+        const dup = await env.DB.prepare(
+          `SELECT 1 AS x FROM slots s
+           JOIN sections sec ON sec.id = s.section_id
+           WHERE sec.event_id = ?
+             AND (s.claimer_token = ?
+                  OR (? IS NOT NULL AND s.claim_username = ?))
+           LIMIT 1`,
+        )
+          .bind(eid, claimerToken, mu, mu)
+          .first<{ x: number }>();
+        if (dup) return err(409, '你已經報名此活動');
+
+        const target = await env.DB.prepare(
+          `SELECT start_at, end_at, title FROM events WHERE id = ?`,
+        )
+          .bind(eid)
+          .first<{
+            start_at: string;
+            end_at: string | null;
+            title: string;
+          }>();
+        const targetRange = target
+          ? eventRange(target.start_at, target.end_at)
+          : null;
+        if (targetRange) {
+          const others = await env.DB.prepare(
+            `SELECT DISTINCT e.id, e.title, e.start_at, e.end_at
+             FROM events e
+             JOIN sections sec ON sec.event_id = e.id
+             JOIN slots s ON s.section_id = sec.id
+             WHERE e.id != ?
+               AND (s.claimer_token = ?
+                    OR (? IS NOT NULL AND s.claim_username = ?))`,
+          )
+            .bind(eid, claimerToken, mu, mu)
+            .all<{
+              id: string;
+              title: string;
+              start_at: string;
+              end_at: string | null;
+            }>();
+          for (const o of others.results) {
+            const r = eventRange(o.start_at, o.end_at);
+            if (r && rangesOverlap(targetRange, r)) {
+              return err(
+                409,
+                `此活動時間與你已報名的「${o.title || '(未命名)'}」重疊，請先取消原有報名再報名。`,
+              );
+            }
+          }
+        }
+
         const res = await env.DB.prepare(
           `UPDATE slots SET claimed_by = ?, claimer_token = ?, claimed_at = ?, claim_username = ?
            WHERE section_id = ? AND position = ? AND claimed_by IS NULL`,
