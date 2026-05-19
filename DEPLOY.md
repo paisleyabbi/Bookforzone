@@ -305,8 +305,29 @@ npx wrangler pages deploy dist --project-name=bookfort-events
 #   npx wrangler d1 migrations apply bookfort-events --remote
 ```
 
-Done — post the `/c/reading` & `/c/games` links in the WhatsApp channels, the
+Done ??post the `/c/reading` & `/c/games` links in the WhatsApp channels, the
 `/m/<token>` link in the members group, and give the `/admin/<secret>` URL to
 the 4 organizers.
-members group, and give the `/admin/<secret>` URL to
-the 4 organizers.
+
+---
+
+## 12. Preview Deployments (for testing)
+
+To test new features safely without touching production data, use a Preview
+Deployment. These use a dedicated `bookfort-events-preview` database.
+
+**1. Deploy to a preview URL:**
+```bash
+npm run build
+npx wrangler pages deploy dist --project-name=bookfort-events
+```
+*Note: Omit the `--branch production` flag to create a preview.*
+
+**2. Refresh preview data from production (optional):**
+If you need the latest production data in your preview environment:
+```bash
+# Export production
+npx wrangler d1 export bookfort-events --remote --output=prod-backup.sql
+# Import to preview
+npx wrangler d1 execute bookfort-events-preview --remote --file=prod-backup.sql
+```

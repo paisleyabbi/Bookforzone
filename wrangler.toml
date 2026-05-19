@@ -8,6 +8,7 @@ pages_build_output_dir = "dist"
 binding = "DB"
 database_name = "bookfort-events"
 database_id = "935c3114-0ee7-47b5-9e21-b04f82ad9583"
+preview_database_id = "f24b284f-48b6-4436-a83c-35e96de77dcd"
 
 [vars]
 # Override in the Cloudflare dashboard / `wrangler pages secret put` for prod.

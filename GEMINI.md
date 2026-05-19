@@ -47,6 +47,20 @@ To update the live site from the latest GitHub code, run these commands in order
    npx wrangler pages deploy dist --project-name=bookfort-events --branch production --commit-message "Manual sync and deploy"
    ```
 
+## Preview Testing Workflow
+To test changes safely with production data before going live:
+1. **Sync Preview DB:** (Optional)
+   ```powershell
+   npx wrangler d1 export bookfort-events --remote --output=prod-backup.sql
+   npx wrangler d1 execute bookfort-events-preview --remote --file=prod-backup.sql
+   ```
+2. **Deploy Preview:**
+   ```powershell
+   npm run build
+   npx wrangler pages deploy dist --project-name=bookfort-events
+   ```
+   *Wrangler will provide a unique preview URL using the `bookfort-events-preview` database.*
+
 ## Live URLs
 - **Public:** [https://bookfort-events.pages.dev](https://bookfort-events.pages.dev)
 - **Admin:** [https://bookfort-events.pages.dev/admin/REDACTED](https://bookfort-events.pages.dev/admin/REDACTED)
