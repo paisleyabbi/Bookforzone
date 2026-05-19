@@ -6,6 +6,18 @@ import type {
   Profile,
 } from '../types';
 
+export type GateMap = { members: boolean; reading: boolean; games: boolean };
+
+export type Registration = {
+  username: string;
+  displayName: string;
+  eventId: string;
+  eventTitle: string;
+  startAt: string;
+  sectionId: string;
+  position: number;
+};
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -60,11 +72,18 @@ export const api = {
   memberCheck: (token: string) =>
     req<{ ok: boolean }>(`/api/member/${encodeURIComponent(token)}`),
 
-  accessCheck: (username: string) =>
-    req<{ ok: boolean }>(`/api/access/${encodeURIComponent(username)}`),
+  accessCheck: (username: string, page: string) =>
+    req<{ ok: boolean }>(
+      `/api/access/${encodeURIComponent(username)}?page=${encodeURIComponent(page)}`,
+    ),
 
-  getAccessConfig: () =>
-    req<{ enabled: boolean }>('/api/access-config'),
+  getAccessConfig: () => req<{ enabled: GateMap }>('/api/access-config'),
+
+  linkRegistrations: (username: string, name: string) =>
+    req<{ linked: number }>('/api/registrations/link', {
+      method: 'POST',
+      body: JSON.stringify({ username, name }),
+    }),
 
   getIgEmbed: () => req<{ url: string }>('/api/ig-embed'),
 
@@ -76,14 +95,17 @@ export const api = {
     }),
 
   getAccessGate: (organizerToken: string) =>
-    req<{ enabled: boolean }>('/api/admin/access-gate', { organizerToken }),
+    req<{ enabled: GateMap }>('/api/admin/access-gate', { organizerToken }),
 
-  setAccessGate: (enabled: boolean, organizerToken: string) =>
-    req<{ enabled: boolean }>('/api/admin/access-gate', {
+  setAccessGate: (enabled: GateMap, organizerToken: string) =>
+    req<{ enabled: GateMap }>('/api/admin/access-gate', {
       method: 'PUT',
       body: JSON.stringify({ enabled }),
       organizerToken,
     }),
+
+  getRegistrations: (organizerToken: string) =>
+    req<Registration[]>('/api/admin/registrations', { organizerToken }),
 
   getMembers: (organizerToken: string) =>
     req<Member[]>('/api/admin/members', { organizerToken }),
@@ -124,7 +146,13 @@ export const api = {
 
   claim: (
     id: string,
-    body: { sectionId: string; position: number; claimerToken: string; name: string },
+    body: {
+      sectionId: string;
+      position: number;
+      claimerToken: string;
+      name: string;
+      memberUsername?: string;
+    },
   ) =>
     req<EventRecord>(`/api/events/${id}/claim`, {
       method: 'POST',

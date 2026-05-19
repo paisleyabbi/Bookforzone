@@ -60,19 +60,37 @@ export function Header({ adminToken }: { adminToken?: string }) {
             </div>
           </div>
         </button>
-        <div
-          className="px-2.5 py-1.5 text-xs flex items-center gap-1.5"
-          style={{
-            color: isAdmin ? C.navy : 'white',
-            background: isAdmin ? C.yellow : 'transparent',
-            border: `1px solid ${isAdmin ? C.yellow : 'rgba(255,255,255,0.3)'}`,
-            borderRadius: '3px',
-            fontFamily: FONT.body,
-            fontWeight: 700,
-          }}
-        >
-          <Settings size={12} />
-          {isAdmin ? '管理員' : '參加者'}
+        <div className="flex items-center gap-2">
+          {!isAdmin && (
+            <button
+              onClick={() => nav('/my')}
+              className="px-2.5 py-1.5 text-xs"
+              style={{
+                color: 'white',
+                background: 'transparent',
+                border: '1px solid rgba(255,255,255,0.3)',
+                borderRadius: '3px',
+                fontFamily: FONT.body,
+                fontWeight: 700,
+              }}
+            >
+              我嘅報名
+            </button>
+          )}
+          <div
+            className="px-2.5 py-1.5 text-xs flex items-center gap-1.5"
+            style={{
+              color: isAdmin ? C.navy : 'white',
+              background: isAdmin ? C.yellow : 'transparent',
+              border: `1px solid ${isAdmin ? C.yellow : 'rgba(255,255,255,0.3)'}`,
+              borderRadius: '3px',
+              fontFamily: FONT.body,
+              fontWeight: 700,
+            }}
+          >
+            <Settings size={12} />
+            {isAdmin ? '管理員' : '參加者'}
+          </div>
         </div>
       </div>
     </header>

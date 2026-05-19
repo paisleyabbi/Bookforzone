@@ -154,6 +154,8 @@ doesn't exist, re-check step 4 (the `database_id` in `wrangler.toml`).
 >   --file=migrations/0001_add_channels_to_events.sql
 > npx wrangler d1 execute bookfort-events --remote \
 >   --file=migrations/0002_add_claim_hint_to_events.sql
+> npx wrangler d1 execute bookfort-events --remote \
+>   --file=migrations/0003_add_claim_username_to_slots.sql
 > ```
 >
 > Re-running one is safe — a "duplicate column name" error just means it was
@@ -226,10 +228,12 @@ secret is picked up.
    `…/c/reading` in the 書識圈 WhatsApp channel, `…/c/games` in 玩得書識,
    and the monthly `…/m/<token>` link in the members group. Individual
    events also have a **複製連結** button (`/e/<id>`) for WhatsApp.
-7. (Optional) Member-login gate: it is **OFF** by default (everyone can open
-   the pages). To require a username, open admin **會員** →
-   會員登入保護 → turn it on, and add usernames there (single or bulk
-   paste from a Google Form export). Leave OFF to launch openly.
+7. (Optional) Member-login gate: every page is **open by default**. In admin
+   **會員** → 登入保護, toggle login per page (書識圈／玩得書識／會員專頁)
+   independently; add usernames there (single, per-row page-access + 顯示名,
+   or bulk Google-Form paste). Members can later look up / retro-link their
+   own sign-ups at `https://<your-site>.pages.dev/my`. Leave all toggles OFF
+   to launch openly.
 8. (Optional) Notifications: in the admin page footer there is a
    **通知 Webhook** field. Paste a Zapier/Make catch-hook or Telegram bot URL
    to receive `event_full` / `spot_opened` POSTs (payload shapes are in
@@ -262,6 +266,8 @@ npx wrangler d1 execute bookfort-events --remote \
   --file=migrations/0001_add_channels_to_events.sql
 npx wrangler d1 execute bookfort-events --remote \
   --file=migrations/0002_add_claim_hint_to_events.sql
+npx wrangler d1 execute bookfort-events --remote \
+  --file=migrations/0003_add_claim_username_to_slots.sql
 ```
 
 ---
@@ -301,6 +307,8 @@ npx wrangler pages deploy dist --project-name=bookfort-events
 #     --file=migrations/0001_add_channels_to_events.sql
 #   npx wrangler d1 execute bookfort-events --remote \
 #     --file=migrations/0002_add_claim_hint_to_events.sql
+#   npx wrangler d1 execute bookfort-events --remote \
+#     --file=migrations/0003_add_claim_username_to_slots.sql
 ```
 
 Done — post the `/c/reading` & `/c/games` links in the WhatsApp channels, the

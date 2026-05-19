@@ -1,33 +1,48 @@
 import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { C, FONT } from '../theme';
 import { api } from '../lib/api';
+import {
+  getStoredMember,
+  setStoredMember,
+  type AccessPage,
+} from '../lib/access';
+import { CHANNELS } from '../lib/channels';
 import { Header } from './Header';
 import { YellowHighlight } from './common';
 
-const KEY = 'bfz_member';
-
-const getStoredMember = () => {
-  try {
-    return localStorage.getItem(KEY) || '';
-  } catch {
-    return '';
+// Which gated page is this? `/m/...` ⇒ members; `/c/<slug>` ⇒ that channel
+// (only the known ones). Anything else isn't a gated page.
+function pageOf(pathname: string): AccessPage | null {
+  if (pathname.startsWith('/m/')) return 'members';
+  if (pathname.startsWith('/c/')) {
+    const slug = pathname.split('/')[2] || '';
+    if (CHANNELS.some((c) => c.slug === slug)) return slug as AccessPage;
   }
-};
+  return null;
+}
 
 export function AccessGate({ children }: { children: React.ReactNode }) {
-  const [phase, setPhase] = useState<'checking' | 'need' | 'ok'>('checking');
+  const { pathname } = useLocation();
+  const page = pageOf(pathname);
+  const [phase, setPhase] = useState<'checking' | 'need' | 'ok'>(() =>
+    pageOf(pathname) ? 'checking' : 'ok',
+  );
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
+    // Unknown slug etc. — not a gated page; let the child render (it shows
+    // its own "channel not found"). Initial phase is already 'ok'.
+    if (!page) return;
     let alive = true;
     api
       .getAccessConfig()
       .then((cfg) => {
         if (!alive) return;
-        // Master switch off → the gate is not enforced; app is open.
-        if (!cfg.enabled) {
+        // This page doesn't require a login → open.
+        if (!cfg.enabled[page]) {
           setPhase('ok');
           return;
         }
@@ -37,19 +52,12 @@ export function AccessGate({ children }: { children: React.ReactNode }) {
           return;
         }
         return api
-          .accessCheck(stored)
+          .accessCheck(stored, page)
           .then((r) => {
             if (!alive) return;
-            if (r.ok) {
-              setPhase('ok');
-            } else {
-              try {
-                localStorage.removeItem(KEY);
-              } catch {
-                /* ignore */
-              }
-              setPhase('need');
-            }
+            // Keep the stored username (it may be valid for other pages);
+            // just prompt for one that can open this page.
+            setPhase(r.ok ? 'ok' : 'need');
           })
           .catch(() => {
             if (alive) setPhase('need');
@@ -63,25 +71,21 @@ export function AccessGate({ children }: { children: React.ReactNode }) {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [page]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const u = input.trim();
-    if (!u || busy) return;
+    if (!u || busy || !page) return;
     setBusy(true);
     setError('');
     try {
-      const r = await api.accessCheck(u);
+      const r = await api.accessCheck(u, page);
       if (r.ok) {
-        try {
-          localStorage.setItem(KEY, u);
-        } catch {
-          /* ignore */
-        }
+        setStoredMember(u);
         setPhase('ok');
       } else {
-        setError('搵唔到呢個用戶名，請向管理員確認。');
+        setError('呢個用戶名未獲授權進入呢一頁，請向管理員確認。');
       }
     } catch {
       setError('驗證失敗，請稍後再試。');

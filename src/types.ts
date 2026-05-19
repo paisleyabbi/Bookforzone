@@ -13,6 +13,7 @@ export type Slot = {
   claimedBy: string | null;
   claimerToken: string | null;
   claimedAt: string | null;
+  claimUsername?: string | null;
 };
 
 export type Section = {
@@ -60,7 +61,9 @@ export type ChannelConfig = { reading: string[]; games: string[] };
 
 export type Member = {
   username: string;
+  displayName?: string;
   phone?: string;
   ig?: string;
   note?: string;
+  access?: ('members' | 'reading' | 'games')[];
 };

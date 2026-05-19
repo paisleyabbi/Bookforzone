@@ -67,6 +67,58 @@ async function setSetting(db: D1Database, key: string, value: string) {
     .run();
 }
 
+type GateMap = { members: boolean; reading: boolean; games: boolean };
+
+// Per-page login-required map. Prefer the new `access_gate` JSON; fall back
+// to the legacy single `access_gate_enabled` ('1' ⇒ all three on). Default
+// all OFF so the app ships open.
+async function readGate(db: D1Database): Promise<GateMap> {
+  const raw = await getSetting(db, 'access_gate');
+  if (raw) {
+    try {
+      const o = JSON.parse(raw);
+      if (o && typeof o === 'object') {
+        return {
+          members: !!o.members,
+          reading: !!o.reading,
+          games: !!o.games,
+        };
+      }
+    } catch {
+      /* fall through to legacy */
+    }
+  }
+  const legacy = (await getSetting(db, 'access_gate_enabled')) === '1';
+  return { members: legacy, reading: legacy, games: legacy };
+}
+
+function readMembers(raw: string): Member[] {
+  try {
+    const v = raw ? JSON.parse(raw) : [];
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+
+type Member = {
+  username?: string;
+  displayName?: string;
+  access?: string[];
+};
+
+// Mirrors src/lib/access.ts: missing `access` ⇒ full (會員專頁), which
+// implies the two channel pages too.
+function memberCanAccess(m: Member, page: string): boolean {
+  const eff =
+    m.access === undefined
+      ? ['members']
+      : m.access.filter((p) =>
+          p === 'members' || p === 'reading' || p === 'games',
+        );
+  return eff.includes('members') || eff.includes(page);
+}
+
 // Fire-and-forget POST to the organizer-configured webhook. Failures are
 // swallowed so a bad/missing webhook never breaks a sign-up.
 async function notifyWebhook(db: D1Database, payload: Json): Promise<void> {
@@ -386,8 +438,8 @@ function eventInsertBatch(db: D1Database, ev: Json, organizerToken: string) {
       stmts.push(
         db
           .prepare(
-            `INSERT INTO slots (id, section_id, position, claimed_by, claimer_token, claimed_at)
-             VALUES (?,?,?,?,?,?)`,
+            `INSERT INTO slots (id, section_id, position, claimed_by, claimer_token, claimed_at, claim_username)
+             VALUES (?,?,?,?,?,?,?)`,
           )
           .bind(
             uid(),
@@ -396,6 +448,7 @@ function eventInsertBatch(db: D1Database, ev: Json, organizerToken: string) {
             (sl.claimedBy as string) || null,
             (sl.claimerToken as string) || null,
             (sl.claimedAt as string) || null,
+            (sl.claimUsername as string) || null,
           ),
       );
     });
@@ -469,11 +522,9 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
       return json({ ok: !!tok && parts[1] === tok });
     }
 
-    // GET /api/access-config — whether the member-login gate is enforced
+    // GET /api/access-config — per-page login-required map
     if (!isAdminReq && parts[0] === 'access-config' && method === 'GET') {
-      return json({
-        enabled: (await getSetting(env.DB, 'access_gate_enabled')) === '1',
-      });
+      return json({ enabled: await readGate(env.DB) });
     }
 
     // GET /api/ig-embed — Instagram post permalink shown on the landing page
@@ -481,23 +532,50 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
       return json({ url: await getSetting(env.DB, 'ig_embed_url') });
     }
 
-    // GET /api/access/:username — validate a member's unique username
+    // GET /api/access/:username?page=members|reading|games — may this
+    // username open that page (會員專頁 implies the channels).
     if (!isAdminReq && parts[0] === 'access' && parts[1] && method === 'GET') {
-      const raw = await getSetting(env.DB, 'members');
-      let list: { username?: string }[] = [];
-      try {
-        const v = raw ? JSON.parse(raw) : [];
-        list = Array.isArray(v) ? v : [];
-      } catch {
-        list = [];
-      }
+      const list = readMembers(await getSetting(env.DB, 'members'));
       const u = decodeURIComponent(parts[1]).trim().toLowerCase();
-      const ok =
-        !!u &&
-        list.some(
-          (m) => String(m.username || '').trim().toLowerCase() === u,
-        );
-      return json({ ok });
+      const pageRaw = new URL(request.url).searchParams.get('page') || '';
+      const page =
+        pageRaw === 'reading' || pageRaw === 'games' ? pageRaw : 'members';
+      const m = u
+        ? list.find(
+            (x) => String(x.username || '').trim().toLowerCase() === u,
+          )
+        : undefined;
+      return json({ ok: !!m && memberCanAccess(m, page) });
+    }
+
+    // POST /api/registrations/link — self-service: a logged-in member
+    // attaches past (pre-login) name-matching claims to their account.
+    if (
+      !isAdminReq &&
+      parts[0] === 'registrations' &&
+      parts[1] === 'link' &&
+      method === 'POST'
+    ) {
+      const b = body as { username?: string; name?: string };
+      const uname = String(b.username || '').trim();
+      const name = String(b.name || '').trim();
+      if (!uname || !name) return err(400, '資料不完整');
+      const list = readMembers(await getSetting(env.DB, 'members'));
+      const member = list.find(
+        (x) =>
+          String(x.username || '').trim().toLowerCase() ===
+          uname.toLowerCase(),
+      );
+      if (!member) return err(404, '搵唔到呢個用戶名');
+      const res = await env.DB.prepare(
+        `UPDATE slots SET claim_username = ?
+         WHERE claim_username IS NULL
+           AND claimed_by IS NOT NULL
+           AND lower(trim(claimed_by)) = lower(trim(?))`,
+      )
+        .bind(String(member.username), name)
+        .run();
+      return json({ linked: res.meta.changes || 0 });
     }
 
     if (!isAdminReq && parts[0] === 'events') {
@@ -516,12 +594,14 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
 
       // POST /api/events/:id/claim  (atomic)
       if (parts[2] === 'claim' && method === 'POST') {
-        const { sectionId, position, claimerToken, name } = body as {
-          sectionId: string;
-          position: number;
-          claimerToken: string;
-          name: string;
-        };
+        const { sectionId, position, claimerToken, name, memberUsername } =
+          body as {
+            sectionId: string;
+            position: number;
+            claimerToken: string;
+            name: string;
+            memberUsername?: string;
+          };
         if (
           !sectionId ||
           !Number.isInteger(position) ||
@@ -530,14 +610,16 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
           !String(name).trim()
         )
           return err(400, '資料不完整');
+        const mu = String(memberUsername || '').trim().slice(0, 100) || null;
         const res = await env.DB.prepare(
-          `UPDATE slots SET claimed_by = ?, claimer_token = ?, claimed_at = ?
+          `UPDATE slots SET claimed_by = ?, claimer_token = ?, claimed_at = ?, claim_username = ?
            WHERE section_id = ? AND position = ? AND claimed_by IS NULL`,
         )
           .bind(
             String(name).trim(),
             claimerToken,
             new Date().toISOString(),
+            mu,
             sectionId,
             position,
           )
@@ -571,7 +653,7 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
         const wasFull =
           before.capacity > 0 && before.filled >= before.capacity;
         const upd = await env.DB.prepare(
-          `UPDATE slots SET claimed_by = NULL, claimer_token = NULL, claimed_at = NULL
+          `UPDATE slots SET claimed_by = NULL, claimer_token = NULL, claimed_at = NULL, claim_username = NULL
            WHERE section_id = ? AND position = ? AND claimer_token = ?`,
         )
           .bind(sectionId, position, claimerToken)
@@ -734,14 +816,25 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
           const seen = new Set<string>();
           const cap = (v: unknown, n: number) =>
             String(v || '').trim().slice(0, n);
+          const cleanAccess = (v: unknown): string[] => {
+            if (!Array.isArray(v)) return ['members'];
+            const set = new Set<string>();
+            for (const x of v)
+              if (x === 'members' || x === 'reading' || x === 'games')
+                set.add(x);
+            if (set.has('members')) return ['members'];
+            return [...set];
+          };
           const clean = list
             .map((m) => {
               const o = (m || {}) as Record<string, unknown>;
               return {
                 username: cap(o.username, 100),
+                displayName: cap(o.displayName, 100),
                 phone: cap(o.phone, 50),
                 ig: cap(o.ig, 100),
                 note: cap(o.note, 300),
+                access: cleanAccess(o.access),
               };
             })
             .filter((m) => {
@@ -792,19 +885,62 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
         }
       }
 
-      // GET/PUT /api/admin/access-gate — master switch for the member login
+      // GET/PUT /api/admin/access-gate — per-page login-required map
       if (parts[1] === 'access-gate') {
         if (method === 'GET') {
-          return json({
-            enabled:
-              (await getSetting(env.DB, 'access_gate_enabled')) === '1',
-          });
+          return json({ enabled: await readGate(env.DB) });
         }
         if (method === 'PUT') {
-          const on = (body as { enabled?: unknown }).enabled === true;
-          await setSetting(env.DB, 'access_gate_enabled', on ? '1' : '');
-          return json({ enabled: on });
+          const e = ((body as { enabled?: unknown }).enabled || {}) as Record<
+            string,
+            unknown
+          >;
+          const next = {
+            members: e.members === true,
+            reading: e.reading === true,
+            games: e.games === true,
+          };
+          await setSetting(env.DB, 'access_gate', JSON.stringify(next));
+          return json({ enabled: next });
         }
+      }
+
+      // GET /api/admin/registrations — who registered for what (members
+      // who claimed a slot while logged in). Joined with member display
+      // names. Never exposed on public reads.
+      if (parts[1] === 'registrations' && method === 'GET') {
+        const rows = await env.DB.prepare(
+          `SELECT s.claim_username AS username, s.section_id AS sectionId,
+                  s.position AS position, e.id AS eventId, e.title AS eventTitle,
+                  e.start_at AS startAt
+           FROM slots s
+           JOIN sections sec ON sec.id = s.section_id
+           JOIN events e ON e.id = sec.event_id
+           WHERE s.claim_username IS NOT NULL
+           ORDER BY e.start_at ASC`,
+        ).all<{
+          username: string;
+          sectionId: string;
+          position: number;
+          eventId: string;
+          eventTitle: string;
+          startAt: string;
+        }>();
+        const members = readMembers(await getSetting(env.DB, 'members'));
+        const nameOf = new Map<string, string>();
+        for (const m of members)
+          nameOf.set(
+            String(m.username || '').toLowerCase(),
+            (m.displayName && String(m.displayName).trim()) ||
+              String(m.username || ''),
+          );
+        return json(
+          rows.results.map((r) => ({
+            ...r,
+            displayName:
+              nameOf.get(String(r.username).toLowerCase()) || r.username,
+          })),
+        );
       }
 
       // GET/PUT /api/admin/channel-config — per-channel default type lists
@@ -923,7 +1059,7 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
             position: number;
           };
           await env.DB.prepare(
-            `UPDATE slots SET claimed_by = NULL, claimer_token = NULL, claimed_at = NULL
+            `UPDATE slots SET claimed_by = NULL, claimer_token = NULL, claimed_at = NULL, claim_username = NULL
              WHERE section_id = ? AND position = ?`,
           )
             .bind(sectionId, position)

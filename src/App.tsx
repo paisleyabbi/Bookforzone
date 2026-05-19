@@ -23,6 +23,7 @@ import { LandingPage } from './pages/LandingPage';
 import { ChannelPage } from './pages/ChannelPage';
 import { MembersPage } from './pages/MembersPage';
 import { MembersAdminPage } from './pages/MembersAdminPage';
+import { MyEventsPage } from './pages/MyEventsPage';
 import { AccessGate } from './components/AccessGate';
 
 function AdminGate({ children }: { children: React.ReactNode }) {
@@ -101,6 +102,7 @@ export default function App() {
                 </AccessGate>
               }
             />
+            <Route path="/my" element={<MyEventsPage />} />
             <Route path="/e/:id" element={<EventPage admin={false} />} />
 
             <Route

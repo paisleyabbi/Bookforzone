@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { C } from '../theme';
 import { api, ApiError } from '../lib/api';
 import { getClaimerToken } from '../lib/identity';
+import { getStoredMember } from '../lib/access';
 import { useToast } from '../components/Toast';
 import { Header } from '../components/Header';
 import { EventDetail } from '../components/EventDetail';
@@ -16,7 +17,27 @@ export function EventPage({ admin }: { admin: boolean }) {
   const [loading, setLoading] = useState(Boolean(id));
   const [notFound, setNotFound] = useState(false);
   const [userToken] = useState(getClaimerToken);
+  const [regNames, setRegNames] = useState<Record<string, string>>({});
   const base = admin ? `/admin/${token}` : '';
+
+  useEffect(() => {
+    if (!admin || !token || !id) return;
+    let alive = true;
+    api
+      .getRegistrations(token)
+      .then((rows) => {
+        if (!alive) return;
+        const map: Record<string, string> = {};
+        for (const r of rows)
+          if (r.eventId === id)
+            map[`${r.sectionId}|${r.position}`] = r.displayName;
+        setRegNames(map);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [admin, token, id, ev]);
 
   const refresh = useCallback(async () => {
     if (!id) return;
@@ -73,6 +94,7 @@ export function EventPage({ admin }: { admin: boolean }) {
         position,
         claimerToken: userToken,
         name,
+        memberUsername: getStoredMember() || undefined,
       });
       setEv(updated);
     } catch (err) {
@@ -194,6 +216,7 @@ export function EventPage({ admin }: { admin: boolean }) {
             ev={ev}
             userToken={userToken}
             isAdmin={admin}
+            regNames={regNames}
             onBack={goBack}
             onClaim={claim}
             onUnclaim={unclaim}

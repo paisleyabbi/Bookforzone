@@ -39,6 +39,7 @@ export function EventDetail({
   onSubscribe,
   onPublish,
   onSetChannels,
+  regNames,
 }: {
   ev: EventRecord;
   userToken: string;
@@ -56,6 +57,7 @@ export function EventDetail({
   onSubscribe: (contact: string) => Promise<void>;
   onPublish?: () => void;
   onSetChannels?: (channels: string[]) => void;
+  regNames?: Record<string, string>;
 }) {
   const modal = useModal();
   const filled = totalFillCount(ev);
@@ -376,6 +378,9 @@ export function EventDetail({
                       eventTitle={ev.title || '(未命名)'}
                       eventWhen={formatEventTime(ev.startAt, ev.endAt)}
                       claimHint={ev.claimHint || ''}
+                      memberName={
+                        regNames?.[`${sec.id}|${slot.position}`] || ''
+                      }
                       readOnly={previewMode}
                       onClaim={(name) => onClaim(sec.id, slot.position, name)}
                       onUnclaim={() => onUnclaim(sec.id, slot.position)}

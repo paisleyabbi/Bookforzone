@@ -55,19 +55,32 @@ Stack: Vite + React + TypeScript · Cloudflare Pages Functions · Cloudflare D1
   are members-only until the admin releases them — toggle in the editor's
   可見頻道 picker or one-tap on the admin event page. The 頻道 page also
   fine-tunes each channel's default types (pre-fills the picker by type)
-- **Member access gate + master switch**: an admin master switch
-  (`會員登入保護` on the **會員** page) controls whether the three landing
-  pages require a login. **Default = OFF** → app is fully open so it can launch
-  first; flip it **ON** later (e.g. if harassment starts) and visitors must
-  enter a unique username the admin issued (one username works on all three;
-  remembered per-browser via `localStorage`; the gate fails open on a config
-  error since it is a soft gate). The 會員 page also manages the access list —
-  add one (username + phone/IG/note), delete, multi-select bulk delete, or
-  **bulk import** by pasting a Google-Form/Sheets export (comma- or
-  tab-separated, header row auto-skipped, duplicate usernames de-duped
-  case-insensitively). Stored in the existing settings table — **no migration**.
-  Note: `/e/<id>` detail links stay open so the WhatsApp share workflow keeps
-  working — the gate covers the listing pages
+- **Member access gate (per-page) + per-user permissions**: on the **會員**
+  page the admin sets, **per page** (書識圈／玩得書識／會員專頁), whether a
+  login is required — each toggle independent. **Default = all OFF** → app is
+  fully open so it can launch first; turn any page **ON** later (e.g. if
+  harassment starts). When a page requires login, the visitor enters a unique
+  username the admin issued; each member record also stores **which pages it
+  may open** (會員專頁 implies the two channel pages too; missing/legacy ⇒
+  full). Username is remembered per-browser via `localStorage`; the gate
+  fails open on a config error (soft gate). A legacy single-switch
+  (`access_gate_enabled='1'`) migrates to all-three-ON. The 會員 page manages
+  the access list — add one (username + 顯示名 + phone/IG/note + page
+  checkboxes), per-row edit, delete, multi-select bulk delete, or **bulk
+  import** by pasting a Google-Form/Sheets export (comma-/tab-separated,
+  header auto-skipped, dupes de-duped case-insensitively; imported users
+  default to full access, editable per row). Stored in the settings table —
+  **no migration**. Note: `/e/<id>` detail links stay open so the WhatsApp
+  share workflow keeps working — the gate covers the listing pages
+- **Registration log + 我嘅報名**: when a logged-in member claims a slot,
+  their username is recorded (`slots.claim_username` — needs
+  `migrations/0003_add_claim_username_to_slots.sql` on existing DBs). The
+  admin **會員** page shows, per member, a 已報名 list, and the admin event
+  view shows the member's 顯示名 beside each claimed slot. Public event
+  payloads never expose the username. A public **`/my`** page lets anyone
+  type the name they put on forms to see the events they're in; a logged-in
+  member can one-tap **retro-link** those past (pre-login) claims to their
+  account (idempotent, only fills unlinked slots)
 - Public event list + month calendar. The calendar event block matches the
   supplied reference: a centered type-coloured icon row above the **event
   name (活動名稱)** — falls back to the type label if a title is blank —
@@ -153,6 +166,7 @@ Stack: Vite + React + TypeScript · Cloudflare Pages Functions · Cloudflare D1
 | `/c/reading` | 書識圈 channel page — events released to 書識圈 (public link) |
 | `/c/games` | 玩得書識 channel page — events released to 玩得書識 (public link) |
 | `/m/<member_token>` | 會員專頁 — every event; token rotated monthly by admin |
+| `/my` | 我嘅報名 — type the name you used on forms → your events (public; logged-in members can retro-link them) |
 | `/e/<event_id>` | event detail (this is what you paste into WhatsApp) |
 | `/admin/<organizer_token>` | organizer dashboard (all events, any visibility) |
 | `/admin/<organizer_token>/new` | new event |
@@ -198,6 +212,8 @@ npx wrangler d1 execute bookfort-events --remote \
   --file=migrations/0001_add_channels_to_events.sql
 npx wrangler d1 execute bookfort-events --remote \
   --file=migrations/0002_add_claim_hint_to_events.sql
+npx wrangler d1 execute bookfort-events --remote \
+  --file=migrations/0003_add_claim_username_to_slots.sql
 npm run build && npx wrangler pages deploy dist --project-name=bookfort-events
 ```
 

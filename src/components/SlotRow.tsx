@@ -11,6 +11,7 @@ export function SlotRow({
   eventTitle,
   eventWhen,
   claimHint = '',
+  memberName = '',
   readOnly = false,
   onClaim,
   onUnclaim,
@@ -22,6 +23,7 @@ export function SlotRow({
   eventTitle: string;
   eventWhen: string;
   claimHint?: string;
+  memberName?: string;
   readOnly?: boolean;
   onClaim: (name: string) => Promise<void>;
   onUnclaim: () => void;
@@ -208,6 +210,15 @@ export function SlotRow({
           }}
         >
           {slot.claimedBy}
+          {isAdmin && memberName && (
+            <span
+              className="ml-2 text-xs"
+              style={{ color: C.muted, fontWeight: 600 }}
+              title="已登入會員"
+            >
+              （{memberName}）
+            </span>
+          )}
           {isMine && (
             <span
               className="ml-2 text-xs px-1.5 py-0.5"

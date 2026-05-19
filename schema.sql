@@ -36,6 +36,7 @@ CREATE TABLE slots (
   claimed_by TEXT,
   claimer_token TEXT,
   claimed_at TEXT,
+  claim_username TEXT,
   UNIQUE(section_id, position)
 );
 

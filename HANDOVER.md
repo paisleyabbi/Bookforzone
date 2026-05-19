@@ -27,7 +27,9 @@ go-live. This file = architecture + conventions + pickup.
 
 - **All work is on branch `claude/review-handover-prototype-Utzeo`.** Continue
   on it (or branch from it); don't assume `main` is current.
-- Latest commits (newest first): admin-managed Instagram post embed on the
+- Latest commits (newest first): per-user page access + per-page login
+  toggles + member→event registration log + 顯示名 + `/my` + retro-link ·
+  per-event 名單輸入提示 · admin-managed Instagram post embed on the
   landing page · 批量新增 upserts existing events' rosters by
   title+date+time · calendar shows the event name (not the type label) ·
   extract useEventBrowsing hook + de-dup Home/EventBrowser logic · admin
@@ -70,6 +72,8 @@ npx wrangler d1 execute bookfort-events --local \
   --file=migrations/0001_add_channels_to_events.sql
 npx wrangler d1 execute bookfort-events --local \
   --file=migrations/0002_add_claim_hint_to_events.sql
+npx wrangler d1 execute bookfort-events --local \
+  --file=migrations/0003_add_claim_username_to_slots.sql
 npx wrangler pages dev dist --compatibility-date=2024-11-01
 # → http://localhost:8788
 # admin: http://localhost:8788/admin/demo-organizer-token
@@ -97,24 +101,34 @@ use `wrangler pages dev dist` for anything touching the backend.
   canonical permalink before storing it.
 - **`schema.sql`** — fresh-DB schema: `events` (incl. `channels` TEXT/JSON
   and `claim_hint` TEXT — the optional per-event slot-input placeholder),
-  `sections`, `slots`, `notes`, `subscribers`, `settings(key,value)`.
+  `sections`, `slots` (incl. `claim_username` TEXT — logged-in member who
+  claimed it), `notes`, `subscribers`, `settings(key,value)`.
 - **`migrations/`** — additive `ALTER TABLE` files for **already-deployed**
   DBs (never re-run `schema.sql` on live data); apply every new one in
   filename order. Currently `0001_add_channels_to_events.sql`,
-  `0002_add_claim_hint_to_events.sql`.
+  `0002_add_claim_hint_to_events.sql`,
+  `0003_add_claim_username_to_slots.sql`.
 - **`src/lib/api.ts`** — typed client. `req()` adds `X-Organizer-Token` when an
   `organizerToken` is passed; public calls omit it.
 - **`src/App.tsx`** — routes. `AdminGate` guards `/admin/:token/*`;
-  `AccessGate` wraps the public landing pages `/c/:slug` and `/m/:token`.
-- **`src/components/AccessGate.tsx`** — member-login gate. Consults
-  `GET /api/access-config` first; if the master switch is OFF it renders
-  children immediately (no prompt); fails **open** on a config error (soft
-  gate by design). Username remembered in `localStorage['bfz_member']`.
+  `AccessGate` wraps the public landing pages `/c/:slug` and `/m/:token`;
+  public `/my` (MyEventsPage) is ungated.
+- **`src/lib/access.ts`** — single source of truth for access: `AccessPage`,
+  `ACCESS_PAGES`, `effectiveAccess`/`canAccess` (missing `access` ⇒ full,
+  會員專頁 implies the channels), `memberLabel`, and the stored-member
+  helpers (`MEMBER_KEY='bfz_member'`, `getStoredMember`/`setStoredMember`).
+  The backend mirrors the rule inline.
+- **`src/components/AccessGate.tsx`** — per-page member-login gate. Derives
+  its page from the route, consults `GET /api/access-config` (per-page map);
+  if that page's toggle is OFF it renders children immediately; else checks
+  the stored username via `accessCheck(user,page)`. Fails **open** on a
+  config error (soft gate by design).
 - **Pages:** `Home` (admin dashboard + list/calendar), `ChannelPage`,
   `MembersPage`, `LandingPage`, `EventPage`, `EditorPage`, `BatchPage`,
   `ChannelsPage` (members-link rotation + per-channel default types),
-  `MembersAdminPage` (access list + the **master switch** card),
-  `ProfilesPage`.
+  `MembersAdminPage` (access list w/ per-user page access + 顯示名 + per-page
+  login toggles + per-member 已報名 list), `MyEventsPage` (`/my` —
+  name-filter + self-service retro-link), `ProfilesPage`.
 - **`src/components/`** — `EventBrowser` (shared list/calendar+filters used by
   Home/Channel/Members), `CalendarView` (reference-style stacked icon+name),
   `EventCard`, `EventDetail`, `EventEditor`, `Header` (Bookfort Zone logo),
@@ -130,8 +144,10 @@ use `wrangler pages dev dist` for anything touching the backend.
 
 ### Settings keys in use (all in the `settings` table, no migration each)
 `profiles`, `event_types`, `channel_config`, `member_token` (rotating
-members-link), `members` (access list JSON), `access_gate_enabled`
-(`'1'`/`''` — the master switch, **absent ⇒ disabled**), `webhook_url`,
+members-link), `members` (access list JSON — each row may carry
+`displayName` + `access:('members'|'reading'|'games')[]`; missing access ⇒
+full), `access_gate` (JSON `{members,reading,games}` per-page login toggles;
+legacy `access_gate_enabled='1'` ⇒ all-three-ON fallback), `webhook_url`,
 `ig_embed_url` (landing-page Instagram permalink; empty ⇒ no embed).
 
 ---
@@ -186,6 +202,15 @@ members-link), `members` (access list JSON), `access_gate_enabled`
    re-paste the *same* post with an extra name — confirm the preview tags it
    更新名單, the confirm modal lists it with its headcount, and after publish
    the roster updates **without** duplicating the event or losing notes.
+7. Access: admin **會員** → set 書識圈 login ON only; add a member with just
+   the 書識圈 box; confirm `/c/reading` prompts and that username passes but
+   is rejected on `/c/games` & `/m/<token>`; legacy member (no access) passes
+   everywhere. A logged-in claim shows the 顯示名 beside the slot on the
+   admin event view and in the per-member 已報名 list; public `/api/events`
+   has no username.
+8. `/my`: claim a slot anonymously with a name, open `/my`, type that name →
+   the event lists; logged in, tap 連結到我帳號 → re-open shows it linked
+   (admin per-member list); re-tapping links 0 more.
 
 ---
 
@@ -197,7 +222,10 @@ structure + per-event release; rotating members link; member access list +
 **master switch (default OFF)**; calendar redesign (now shows the event
 name, not the type label); logo; 批量新增 roster upsert by
 title+date+time; admin-managed landing-page Instagram post embed;
-optional per-event 名單輸入提示 (slot-input placeholder, `claim_hint`).
+optional per-event 名單輸入提示 (slot-input placeholder, `claim_hint`);
+per-user page access + per-page login toggles; member→event registration
+log (`slots.claim_username`) with admin per-member 已報名 list + 顯示名;
+public `/my` name-filter + self-service retro-link.
 
 **Deferred / open (decide if you adopt):**
 - The browser **favicon** (`public/favicon.svg`) is still the old navy/yellow
@@ -219,7 +247,8 @@ optional per-event 名單輸入提示 (slot-input placeholder, `claim_hint`).
 
 Follow `DEPLOY.md` end to end (Cloudflare free account → D1 → secret → live
 `*.pages.dev`). For an **existing** deployment, the only upgrade chore is
-running every new `migrations/*.sql` in order (currently `channels`, then
-`claim_hint`); the members list, gate switch and IG-post need no migration.
+running every new `migrations/*.sql` in order (currently `channels`,
+`claim_hint`, then `claim_username`); the members list (incl. access +
+顯示名), per-page gate and IG-post need no migration.
 Post `/c/reading` & `/c/games` in the WhatsApp channels,
 `/m/<token>` in the members group, keep `/admin/<secret>` for the organizers.

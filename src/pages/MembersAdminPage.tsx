@@ -2,13 +2,25 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Plus, Trash2, Upload, X } from 'lucide-react';
 import { C, FONT } from '../theme';
-import { api } from '../lib/api';
+import { api, type GateMap, type Registration } from '../lib/api';
+import {
+  ACCESS_PAGES,
+  effectiveAccess,
+  memberLabel,
+  type AccessPage,
+} from '../lib/access';
+import { formatEventTime } from '../lib/date';
 import { useToast } from '../components/Toast';
 import { useModal } from '../components/Modal';
 import { Header } from '../components/Header';
 import type { Member } from '../types';
 
 const norm = (u: string) => u.trim().toLowerCase();
+const PAGE_LABEL: Record<AccessPage, string> = {
+  members: '會員專頁',
+  reading: ACCESS_PAGES.find((p) => p.key === 'reading')!.label,
+  games: ACCESS_PAGES.find((p) => p.key === 'games')!.label,
+};
 
 function parseBulk(text: string): Member[] {
   const out: Member[] = [];
@@ -29,8 +41,41 @@ function parseBulk(text: string): Member[] {
       phone: cols[1] || '',
       ig: cols[2] || '',
       note: cols[3] || '',
+      access: ['members'],
     });
   }
+  return out;
+}
+
+// Derive the 3 checkbox states from a member's effective access.
+function boxes(m: Member) {
+  const eff = effectiveAccess(m);
+  const members = eff.includes('members');
+  return {
+    members,
+    reading: members || eff.includes('reading'),
+    games: members || eff.includes('games'),
+  };
+}
+
+function nextAccess(
+  cur: ReturnType<typeof boxes>,
+  page: AccessPage,
+  on: boolean,
+): AccessPage[] {
+  const b = { ...cur, [page]: on };
+  if (page === 'members' && on) return ['members'];
+  if (b.members && page !== 'members' && !on) {
+    // Downgrading from full: keep only the channels still ticked.
+    const keep: AccessPage[] = [];
+    if (page !== 'reading' ? cur.reading : false) keep.push('reading');
+    if (page !== 'games' ? cur.games : false) keep.push('games');
+    return keep;
+  }
+  if (b.members) return ['members'];
+  const out: AccessPage[] = [];
+  if (b.reading) out.push('reading');
+  if (b.games) out.push('games');
   return out;
 }
 
@@ -40,40 +85,61 @@ export function MembersAdminPage() {
   const toast = useToast();
   const modal = useModal();
   const [members, setMembers] = useState<Member[]>([]);
+  const [regs, setRegs] = useState<Registration[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [sel, setSel] = useState<Set<string>>(new Set());
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [form, setForm] = useState<Member>({
     username: '',
+    displayName: '',
     phone: '',
     ig: '',
     note: '',
+    access: ['members'],
   });
   const [bulk, setBulk] = useState('');
   const [bulkOpen, setBulkOpen] = useState(false);
-  const [gateOn, setGateOn] = useState(false);
+  const [gate, setGate] = useState<GateMap>({
+    members: false,
+    reading: false,
+    games: false,
+  });
   const [gateBusy, setGateBusy] = useState(false);
 
   useEffect(() => {
     if (!token) return;
-    Promise.all([api.getMembers(token), api.getAccessGate(token)])
-      .then(([m, g]) => {
+    Promise.all([
+      api.getMembers(token),
+      api.getAccessGate(token),
+      api.getRegistrations(token),
+    ])
+      .then(([m, g, r]) => {
         setMembers(m);
-        setGateOn(g.enabled);
+        setGate(g.enabled);
+        setRegs(r);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [token]);
 
-  const toggleGate = async () => {
+  const regsByUser = new Map<string, Registration[]>();
+  for (const r of regs) {
+    const k = norm(r.username);
+    const arr = regsByUser.get(k) || [];
+    arr.push(r);
+    regsByUser.set(k, arr);
+  }
+
+  const toggleGate = async (page: AccessPage) => {
     if (!token || gateBusy) return;
-    const next = !gateOn;
-    if (next) {
+    const next = { ...gate, [page]: !gate[page] };
+    if (next[page]) {
       const ok = await modal({
-        title: '開啟會員登入保護？',
+        title: `開啟「${PAGE_LABEL[page]}」登入保護？`,
         lines: [
-          '開啟後，三個頁面（書識圈／玩得書識／會員專頁）嘅訪客',
-          '都要先輸入已登記用戶名先可以進入。',
+          `開啟後，${PAGE_LABEL[page]}嘅訪客都要先輸入`,
+          '已登記、且有權限嘅用戶名先可以進入。',
         ],
         confirmText: '開啟',
       });
@@ -82,8 +148,12 @@ export function MembersAdminPage() {
     setGateBusy(true);
     try {
       const r = await api.setAccessGate(next, token);
-      setGateOn(r.enabled);
-      toast(r.enabled ? '已開啟會員登入保護' : '已關閉會員登入保護');
+      setGate(r.enabled);
+      toast(
+        r.enabled[page]
+          ? `已開啟「${PAGE_LABEL[page]}」登入保護`
+          : `已關閉「${PAGE_LABEL[page]}」登入保護`,
+      );
     } catch (err) {
       toast(err instanceof Error ? err.message : '更新失敗', 'error');
     } finally {
@@ -106,6 +176,14 @@ export function MembersAdminPage() {
     }
   };
 
+  const patchMember = (username: string, patch: Partial<Member>) =>
+    persist(
+      members.map((m) =>
+        m.username === username ? { ...m, ...patch } : m,
+      ),
+      '已更新',
+    );
+
   const addOne = () => {
     const u = form.username.trim();
     if (!u) return;
@@ -117,15 +195,24 @@ export function MembersAdminPage() {
       [
         {
           username: u,
+          displayName: form.displayName?.trim() || undefined,
           phone: form.phone?.trim(),
           ig: form.ig?.trim(),
           note: form.note?.trim(),
+          access: form.access && form.access.length ? form.access : [],
         },
         ...members,
       ],
       `已新增 ${u}`,
     );
-    setForm({ username: '', phone: '', ig: '', note: '' });
+    setForm({
+      username: '',
+      displayName: '',
+      phone: '',
+      ig: '',
+      note: '',
+      access: ['members'],
+    });
   };
 
   const addBulk = () => {
@@ -168,8 +255,16 @@ export function MembersAdminPage() {
     );
   };
 
-  const toggle = (username: string) =>
+  const toggleSel = (username: string) =>
     setSel((p) => {
+      const n = new Set(p);
+      if (n.has(username)) n.delete(username);
+      else n.add(username);
+      return n;
+    });
+
+  const toggleExpand = (username: string) =>
+    setExpanded((p) => {
       const n = new Set(p);
       if (n.has(username)) n.delete(username);
       else n.add(username);
@@ -198,6 +293,53 @@ export function MembersAdminPage() {
     fontSize: '14px',
     padding: '8px 10px',
   };
+  const pill = (text: string) => (
+    <span
+      key={text}
+      className="px-1.5 py-0.5"
+      style={{
+        background: `${C.navy}12`,
+        color: C.navy,
+        borderRadius: '3px',
+        fontSize: '10px',
+        fontWeight: 800,
+        fontFamily: FONT.body,
+      }}
+    >
+      {text}
+    </span>
+  );
+
+  const accessChecks = (
+    b: ReturnType<typeof boxes>,
+    onToggle: (p: AccessPage, on: boolean) => void,
+  ) => (
+    <div className="flex flex-wrap gap-x-3 gap-y-1">
+      {ACCESS_PAGES.map((p) => {
+        const checked = b[p.key];
+        const locked = p.key !== 'members' && b.members;
+        return (
+          <label
+            key={p.key}
+            className="flex items-center gap-1 text-xs"
+            style={{
+              color: locked ? C.muted : C.ink,
+              fontFamily: FONT.body,
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={checked}
+              disabled={locked || saving}
+              onChange={(e) => onToggle(p.key, e.target.checked)}
+              style={{ accentColor: C.navy }}
+            />
+            {p.label}
+          </label>
+        );
+      })}
+    </div>
+  );
 
   return (
     <div className="min-h-screen" style={{ background: C.bg }}>
@@ -232,41 +374,51 @@ export function MembersAdminPage() {
         ) : (
           <div className="space-y-5">
             <div style={card}>
-              <div style={labelStyle}>會員登入保護（總開關）</div>
+              <div style={labelStyle}>登入保護（逐頁設定）</div>
               <p
                 className="text-xs mt-1 mb-3"
                 style={{ color: C.muted, fontFamily: FONT.body }}
               >
-                關閉：書識圈／玩得書識／會員專頁任何人都可以直接進入（建議初期使用）。
-                開啟：訪客要先輸入已登記用戶名先可以進入（如遇滋擾時先開啟）。
+                關閉：任何人都可以直接進入呢一頁（建議初期使用）。
+                開啟：訪客要先輸入已登記、而且有權限嘅用戶名先可以進入。
               </p>
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={toggleGate}
-                  disabled={gateBusy}
-                  className="px-4 py-2 text-sm shrink-0 whitespace-nowrap"
-                  style={{
-                    background: gateOn ? C.green : C.card,
-                    color: gateOn ? 'white' : C.inkSoft,
-                    border: `1px solid ${gateOn ? C.green : C.border}`,
-                    borderRadius: '999px',
-                    fontFamily: FONT.body,
-                    fontWeight: 700,
-                    opacity: gateBusy ? 0.5 : 1,
-                  }}
-                >
-                  {gateOn ? '保護中：開啟' : '保護：關閉'}
-                </button>
-                <span
-                  className="text-sm"
-                  style={{
-                    color: gateOn ? C.green : C.muted,
-                    fontFamily: FONT.body,
-                    fontWeight: 700,
-                  }}
-                >
-                  目前：{gateOn ? '開啟' : '關閉'}
-                </span>
+              <div className="space-y-2">
+                {ACCESS_PAGES.map((p) => {
+                  const on = gate[p.key];
+                  return (
+                    <div
+                      key={p.key}
+                      className="flex items-center justify-between gap-3"
+                    >
+                      <span
+                        className="text-sm"
+                        style={{
+                          color: C.ink,
+                          fontFamily: FONT.body,
+                          fontWeight: 700,
+                        }}
+                      >
+                        {p.label}
+                      </span>
+                      <button
+                        onClick={() => toggleGate(p.key)}
+                        disabled={gateBusy}
+                        className="px-3 py-1.5 text-xs shrink-0 whitespace-nowrap"
+                        style={{
+                          background: on ? C.green : C.card,
+                          color: on ? 'white' : C.inkSoft,
+                          border: `1px solid ${on ? C.green : C.border}`,
+                          borderRadius: '999px',
+                          fontFamily: FONT.body,
+                          fontWeight: 700,
+                          opacity: gateBusy ? 0.5 : 1,
+                        }}
+                      >
+                        {on ? '需要登入' : '開放進入'}
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
@@ -278,6 +430,14 @@ export function MembersAdminPage() {
                   value={form.username}
                   onChange={(e) =>
                     setForm({ ...form, username: e.target.value })
+                  }
+                  style={inp}
+                />
+                <input
+                  placeholder="顯示名（報名顯示，選填）"
+                  value={form.displayName}
+                  onChange={(e) =>
+                    setForm({ ...form, displayName: e.target.value })
                   }
                   style={inp}
                 />
@@ -301,8 +461,22 @@ export function MembersAdminPage() {
                   onChange={(e) =>
                     setForm({ ...form, note: e.target.value })
                   }
-                  style={inp}
+                  style={{ ...inp, gridColumn: '1 / -1' }}
                 />
+              </div>
+              <div className="mt-3">
+                <div
+                  className="text-xs mb-1"
+                  style={{ color: C.muted, fontFamily: FONT.body }}
+                >
+                  可進入頁面（剔「會員專頁」＝全部）
+                </div>
+                {accessChecks(boxes(form), (p, on) =>
+                  setForm({
+                    ...form,
+                    access: nextAccess(boxes(form), p, on),
+                  }),
+                )}
               </div>
               <button
                 onClick={addOne}
@@ -345,6 +519,7 @@ export function MembersAdminPage() {
                     每行一位，欄位用逗號或 Tab 分隔，順序：用戶名,
                     電話, IG, 備註。可直接貼 Google
                     試算表（會自動略過標題行，重複用戶名以最新一筆為準）。
+                    匯入後預設可進入全部頁面，可喺下面逐個調整。
                   </p>
                   <textarea
                     value={bulk}
@@ -407,56 +582,141 @@ export function MembersAdminPage() {
                 <div className="space-y-1.5">
                   {members.map((m) => {
                     const on = sel.has(m.username);
+                    const myRegs = regsByUser.get(norm(m.username)) || [];
+                    const isOpen = expanded.has(m.username);
                     return (
                       <div
                         key={m.username}
-                        className="flex items-center gap-2 p-2"
+                        className="p-2"
                         style={{
                           background: on ? `${C.navy}10` : C.bgSoft,
                           border: `1px solid ${on ? C.navy : C.borderSoft}`,
                           borderRadius: '4px',
                         }}
                       >
-                        <input
-                          type="checkbox"
-                          checked={on}
-                          onChange={() => toggle(m.username)}
-                          style={{ accentColor: C.navy }}
-                        />
-                        <div className="flex-1 min-w-0">
-                          <div
-                            className="text-sm truncate"
-                            style={{
-                              fontFamily: FONT.body,
-                              color: C.ink,
-                              fontWeight: 700,
-                            }}
-                          >
-                            {m.username}
-                          </div>
-                          {(m.phone || m.ig || m.note) && (
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={on}
+                            onChange={() => toggleSel(m.username)}
+                            style={{ accentColor: C.navy }}
+                          />
+                          <div className="flex-1 min-w-0">
                             <div
-                              className="text-xs truncate"
+                              className="text-sm truncate flex items-center gap-1.5"
                               style={{
-                                color: C.muted,
                                 fontFamily: FONT.body,
+                                color: C.ink,
+                                fontWeight: 700,
                               }}
                             >
-                              {[m.phone, m.ig, m.note]
-                                .filter(Boolean)
-                                .join(' · ')}
+                              {memberLabel(m)}
+                              {m.displayName && m.displayName.trim() && (
+                                <span
+                                  style={{
+                                    color: C.muted,
+                                    fontWeight: 500,
+                                    fontSize: '11px',
+                                  }}
+                                >
+                                  @{m.username}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                              {effectiveAccess(m).map((p) =>
+                                pill(PAGE_LABEL[p]),
+                              )}
+                              {effectiveAccess(m).length === 0 &&
+                                pill('冇權限')}
+                            </div>
+                            {(m.phone || m.ig || m.note) && (
+                              <div
+                                className="text-xs truncate mt-0.5"
+                                style={{
+                                  color: C.muted,
+                                  fontFamily: FONT.body,
+                                }}
+                              >
+                                {[m.phone, m.ig, m.note]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </div>
+                            )}
+                          </div>
+                          <button
+                            onClick={() => removeOne(m.username)}
+                            disabled={saving}
+                            className="p-1 shrink-0"
+                            style={{ color: C.muted }}
+                            title="刪除"
+                          >
+                            <X size={15} />
+                          </button>
+                        </div>
+
+                        <div
+                          className="mt-2 pt-2"
+                          style={{ borderTop: `1px solid ${C.borderSoft}` }}
+                        >
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                            {accessChecks(boxes(m), (p, onv) =>
+                              patchMember(m.username, {
+                                access: nextAccess(boxes(m), p, onv),
+                              }),
+                            )}
+                            <input
+                              defaultValue={m.displayName || ''}
+                              placeholder="顯示名"
+                              onBlur={(e) => {
+                                const v = e.target.value.trim();
+                                if (v !== (m.displayName || ''))
+                                  patchMember(m.username, {
+                                    displayName: v || undefined,
+                                  });
+                              }}
+                              style={{
+                                ...inp,
+                                fontSize: '12px',
+                                padding: '4px 8px',
+                                maxWidth: '160px',
+                              }}
+                            />
+                          </div>
+                          {myRegs.length > 0 && (
+                            <div className="mt-1.5">
+                              <button
+                                onClick={() => toggleExpand(m.username)}
+                                className="text-xs"
+                                style={{
+                                  color: C.navy,
+                                  fontFamily: FONT.body,
+                                  fontWeight: 700,
+                                }}
+                              >
+                                已報名 {myRegs.length} 項{' '}
+                                {isOpen ? '▲' : '▼'}
+                              </button>
+                              {isOpen && (
+                                <div className="mt-1 space-y-0.5">
+                                  {myRegs.map((r, i) => (
+                                    <div
+                                      key={`${r.eventId}-${r.sectionId}-${r.position}-${i}`}
+                                      className="text-xs"
+                                      style={{
+                                        color: C.inkSoft,
+                                        fontFamily: FONT.body,
+                                      }}
+                                    >
+                                      • {r.eventTitle || '(未命名)'}（
+                                      {formatEventTime(r.startAt, '')}）
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>
-                        <button
-                          onClick={() => removeOne(m.username)}
-                          disabled={saving}
-                          className="p-1 shrink-0"
-                          style={{ color: C.muted }}
-                          title="刪除"
-                        >
-                          <X size={15} />
-                        </button>
                       </div>
                     );
                   })}
