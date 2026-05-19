@@ -13,6 +13,11 @@ This file provides context for Gemini CLI to handle synchronization and deployme
 - **D1 Database ID:** `935c3114-0ee7-47b5-9e21-b04f82ad9583`
 - **Admin Secret (ORGANIZER_TOKEN):** `REDACTED`
 
+## Database Migrations & Safety
+**CRITICAL:** Never re-run `schema.sql` against a production database that contains real data, as it contains `DROP TABLE` statements that will wipe the database.
+
+Always check the `migrations/` directory for new files before deploying. Migrations must be applied to the remote database using `npx wrangler d1 migrations apply`.
+
 ## Deployment Workflow
 To update the live site from the latest GitHub code, run these commands in order:
 
@@ -21,12 +26,21 @@ To update the live site from the latest GitHub code, run these commands in order
    git pull origin claude/review-handover-prototype-Utzeo
    ```
 
-2. **Install dependencies:**
+2. Review Project State & Migrations:
+   - Read README.md, DEPLOY.md, and HANDOVER.md.
+   - **Check and apply pending migrations:**
+     ```powershell
+     npx wrangler d1 migrations apply bookfort-events --remote
+     ```
+   - **Await user instruction before proceeding.**
+
+
+3. **Install dependencies:**
    ```powershell
    npm install
    ```
 
-3. **Build and Deploy to Production:**
+4. **Build and Deploy to Production:**
    (Note: Always specify `--branch production` to update the main `*.pages.dev` URL).
    ```powershell
    npm run build

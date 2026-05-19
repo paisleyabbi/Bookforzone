@@ -104,10 +104,9 @@ use `wrangler pages dev dist` for anything touching the backend.
   `sections`, `slots` (incl. `claim_username` TEXT — logged-in member who
   claimed it), `notes`, `subscribers`, `settings(key,value)`.
 - **`migrations/`** — additive `ALTER TABLE` files for **already-deployed**
-  DBs (never re-run `schema.sql` on live data); apply every new one in
-  filename order. Currently `0001_add_channels_to_events.sql`,
-  `0002_add_claim_hint_to_events.sql`,
-  `0003_add_claim_username_to_slots.sql`.
+  DBs (never re-run `schema.sql` on live data). Use
+  `npx wrangler d1 migrations apply bookfort-events --remote` to apply them
+  automatically.
 - **`src/lib/api.ts`** — typed client. `req()` adds `X-Organizer-Token` when an
   `organizerToken` is passed; public calls omit it.
 - **`src/App.tsx`** — routes. `AdminGate` guards `/admin/:token/*`;

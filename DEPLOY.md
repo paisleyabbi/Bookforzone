@@ -301,16 +301,12 @@ npm run build
 npx wrangler pages deploy dist --project-name=bookfort-events
 #   -> open https://bookfort-events.pages.dev/admin/<secret>, click 重設示範資料
 #   -> 頻道 page: mint the /m/<token> members link
-# UPGRADING an existing DB only (not fresh deploys) — run every new
-# migrations/*.sql in filename order:
-#   npx wrangler d1 execute bookfort-events --remote \
-#     --file=migrations/0001_add_channels_to_events.sql
-#   npx wrangler d1 execute bookfort-events --remote \
-#     --file=migrations/0002_add_claim_hint_to_events.sql
-#   npx wrangler d1 execute bookfort-events --remote \
-#     --file=migrations/0003_add_claim_username_to_slots.sql
+# UPGRADING an existing DB only (not fresh deploys) — run all pending:
+#   npx wrangler d1 migrations apply bookfort-events --remote
 ```
 
 Done — post the `/c/reading` & `/c/games` links in the WhatsApp channels, the
 `/m/<token>` link in the members group, and give the `/admin/<secret>` URL to
+the 4 organizers.
+members group, and give the `/admin/<secret>` URL to
 the 4 organizers.
