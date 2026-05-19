@@ -18,6 +18,7 @@ interface D1Database {
 interface Env {
   DB: D1Database;
   ORGANIZER_TOKEN: string;
+  PREVIEW_TOKEN?: string;
 }
 interface EventContext {
   request: Request;
@@ -482,7 +483,8 @@ export const onRequest = async (ctx: EventContext): Promise<Response> => {
   const isAdminReq = parts[0] === 'admin';
   if (isAdminReq) {
     const tok = request.headers.get('X-Organizer-Token') || '';
-    if (!env.ORGANIZER_TOKEN || tok !== env.ORGANIZER_TOKEN) {
+    const secret = env.PREVIEW_TOKEN || env.ORGANIZER_TOKEN;
+    if (!secret || tok !== secret) {
       return err(401, '管理員權杖無效');
     }
   }
